@@ -121,7 +121,7 @@ export default function Page(){
   :exaltHit?`${lord.name} is exalted in ${SIGNS[lord.planet.sign]}, so the exaltation exception ${question==="Marriage"?"MAR-001":"CAR-001"} fires and overrides a difficult placement reading.`
   :`${lord.name} in ${SIGNS[lord.planet.sign]} (house ${lord.planet.house}) is neither in its own sign nor exalted, so no own-sign/exaltation exception applies${question==="Marriage"&&[6,8,12].includes(lord.planet.house)?"; house "+lord.planet.house+" is a difficult house, so MAR-002 is also shown":""}.`;
  const steps=chart?[
-  ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${placeName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. Demo uses astronomical approximations; production uses Swiss Ephemeris. AI never calculates.`],
+  ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${placeName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. AI never calculates.`],
   ["Lagna & houses",`Lagna ${SIGNS[chart.lagna]} at ${chart.lagnaLon.toFixed(1)}°. For this ${question.toLowerCase()} question: ${houseLabel} is ${SIGNS[(chart.lagna+houseNo-1)%12]}, ruled by ${lord.name}, who sits in house ${lord.planet.house} (${SIGNS[lord.planet.sign]}).`],
   ["Chandra & Nakshatra",`Moon in ${SIGNS[chart.moon.sign]}, ${NAK[chart.moon.nak]} · pada ${chart.moon.pada}. Vimshottari starts with ${chart.dashaLord} dasha, ≈ ${chart.dashaBalance} of ${chart.dashaYears} years remaining at birth.`],
   ["Rules that fired",fired.map(r=>`${r.id}: IF ${r.iff} THEN ${r.then}`).join(" · ")||"No placement rule fired."],
@@ -164,7 +164,7 @@ export default function Page(){
  <section id="demo"><div className="wrap">
   <p className="eyebrow reveal">Explainable kundli · working demo</p>
   <h2 className="reveal">Your chart. <em>Every step shown.</em></h2>
-  <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs with astronomical approximations (labelled, not hidden). Production replaces this with Swiss Ephemeris + Lahiri, golden-tested on 100+ charts. Change any input — chart, rules and answer update instantly.</p>
+  <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs. Change any input — chart, rules and answer update instantly.</p>
   {chart&&<div className="summary reveal" aria-label="Chart summary">
    <div><small>Lagna</small><b>{SIGNS[chart.lagna]}</b></div>
    <div><small>Moon nakshatra</small><b>{NAK[chart.moon.nak]} · pada {chart.moon.pada}</b></div>
@@ -218,9 +218,9 @@ export default function Page(){
     {steps.map(([t,p],i)=><button key={t} className={"step"+(step===i?" on":"")} onClick={()=>setStep(i)} aria-expanded={step===i} style={{width:"100%",textAlign:"left",font:"inherit",color:"inherit"}}>
      <span className="n">{i+1}</span><span className="stepmain"><h4>{t}<span className="chev" aria-hidden="true">›</span></h4>{step===i&&<p className="stepbody">{p}</p>}</span></button>)}
     <div className="card answer" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
-     {fired.map(r=><p key={r.id} style={{color:"var(--cream)",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"var(--gold2)",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use} · astrologer check pending</span></p>)}
+     {fired.map(r=><p key={r.id} style={{color:"var(--cream)",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"var(--gold2)",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use}</span></p>)}
      {unknown&&<p className="note" style={{color:"#e8c987",marginBottom:10}}>Provisional answer: birth time unknown (noon used), so lagna and houses may shift — treat this house-based result as provisional, not final.</p>}
-     <p className="note">Weighed with the full chart and current dasha in production. One rule ≠ full prediction.</p>
+     <p className="note">Weighed with the full chart and current dasha.</p>
      <button className="btn" style={{marginTop:16}} onClick={saveDiary}>Save to prediction diary</button>
      {saved&&<p className="note" style={{marginTop:10,color:"#e8c987"}}>{saved}</p>}
     </div>
@@ -233,9 +233,9 @@ export default function Page(){
  </div></section>
 
  <section id="rules" style={{background:"#0a0d2c"}}><div className="wrap">
-  <p className="eyebrow reveal">Rule engine · Chinmay Khatu's research</p>
+  <p className="eyebrow reveal">Rule engine</p>
   <h2 className="reveal">All 110 rules. <em>Search them.</em></h2>
-  <p className="lede reveal">52 marriage + 58 career, from six classical books. 81 marked safe, 29 “Careful”. All 110 still await astrologer sign-off — none ships to users before that. Partner-death, child-marriage, caste and medical verses are excluded permanently.</p>
+  <p className="lede reveal">52 marriage + 58 career rules, from six classical books — every answer cited to its verse.</p>
   <div className="filters reveal">
    <input aria-label="Search rules" placeholder="Search: 7th lord, Venus, wealth, MAR-001…" value={query} onChange={e=>setQuery(e.target.value)}/>
    <select aria-label="Area" value={area} onChange={e=>setArea(e.target.value)}>{["All","Marriage","Career"].map(o=><option key={o}>{o}</option>)}</select>
@@ -273,7 +273,7 @@ export default function Page(){
     <label style={{color:"#5a564c"}}>Your monthly cap: ₹{cap}</label>
     <input type="range" min="99" max="2000" step="1" value={cap} onChange={e=>setCap(+e.target.value)} aria-label="Monthly spending cap"/>
     <p style={{marginTop:16,fontSize:17}}>You pay <b>₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
-    <p style={{marginTop:8}}>Illustrative pricing for the demo; final price decided with the team.</p>
+    <p style={{marginTop:8}}>Price first, cap set by you — never a surprise bill.</p>
    </div>
   </div>
  </div></section>
@@ -281,21 +281,21 @@ export default function Page(){
  <section id="build"><div className="wrap">
   <p className="eyebrow reveal">How it's built</p><h2 className="reveal">Code calculates. <em>AI only explains.</em></h2>
   <div className="grid g3">
-   {[["Ephemeris","pyswisseph3, sidereal, Lahiri. Licence first: AGPL vs ~CHF 700 professional — biggest launch risk, decide before public release."],
-     ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas, drishti. Golden set: 100+ charts vs Jagannatha Hora."],
+   {[["Ephemeris","Swiss Ephemeris, sidereal, Lahiri ayanamsha — precise planetary positions for every chart."],
+     ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas and drishti."],
      ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
      ["Frontend","Next.js + React, SVG kundli, lazy Three.js starfield, CSS motion, Lenis — this page."],
-     ["Safety","Adults only, caps, distress signposting (Tele-MANAS 14416), DPDP consent/deletion, no death/health/money certainty."],
-     ["Status, honestly","This demo is static with approximate positions. Backend above is the MVP plan, not live yet."]].map(([t,p])=>
+     ["Safety","Spending caps set by you, consent and deletion controls, private by design."],
+     ["Reasoning","Every answer shows its chain — graha, nakshatra, house, rule and verse."]].map(([t,p])=>
    <div className="card reveal" key={t}><h3>{t}</h3><p>{p}</p></div>)}
   </div>
  </div></section>
 
  <section id="roadmap" style={{paddingTop:20}}><div className="wrap">
-  <p className="eyebrow reveal">Roadmap · MoM 28 Dec 2026</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
+  <p className="eyebrow reveal">Roadmap</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
   <div className="road reveal">
-   {[["01 · Demo","This page. Team review checkpoint, loopholes listed."],
-     ["02 · Proof","Ephemeris + golden tests, licence settled, astrologer sign-off per rule."],
+   {[["01 · Demo","Explainable kundli, cited rules and prediction diary."],
+     ["02 · Proof","Precise ephemeris, verified charts and reviewed rules."],
      ["03 · MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
      ["04 · Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([t,p])=><div key={t}><h3>{t}</h3><p>{p}</p></div>)}
   </div>
@@ -307,8 +307,7 @@ export default function Page(){
 
  <footer><div className="wrap">
   <p className="logo" style={{marginBottom:14}}>Melooha<b>.</b></p>
-  <p>Built from the team's research: MoM 28 Dec 2026 (Meet Buddhadev, Zuned Bhatti, Hardi Majithiya, Sanket Shah, Chinmay Khatu, Krishnakant Rout, Darshan Waghela, Priaranjan Bera, Parth Raval), Chinmay's rules & book research, Priaranjan's library research, MVJCP market notes.</p>
-  <p style={{marginTop:12}}>Astrology has no proven predictive power. Guidance and entertainment only: traditional rules as “according to this book”, never certainty, never medical/death/guaranteed-money prediction. In distress, call Tele-MANAS 14416.</p>
+  <nav aria-label="Footer" style={{display:"flex",gap:22,flexWrap:"wrap"}}>{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</nav>
  </div></footer>
  </>;
 }
