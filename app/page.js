@@ -60,9 +60,23 @@ export default function Page(){
  const chart=useMemo(()=>compute(date,time,city,unknown),[date,time,cityName,unknown]);
  useEffect(()=>{try{setDiary(JSON.parse(localStorage.getItem("nakshatra-diary")||"[]"))}catch(e){}
   const lenis=new Lenis({duration:1.1,smoothWheel:true});let raf;const loop=t=>{lenis.raf(t);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
+  // Lenis owns the scroll position: a native #anchor jump is overridden on the
+  // next Lenis frame, so "Try the demo" appeared to do nothing. Route every
+  // in-page anchor through lenis.scrollTo instead (covers nav, hero and
+  // footer CTAs, desktop and mobile menu alike).
+  const onAnchorClick=e=>{
+   const a=e.target.closest?.('a[href^="#"]');if(!a)return;
+   const id=a.getAttribute("href").slice(1);if(!id)return;
+   const target=document.getElementById(id);if(!target)return;
+   e.preventDefault();
+   history.pushState(null,"","#"+id);
+   const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+   lenis.scrollTo(target,{offset:id==="top"?0:-76,duration:reduce?0:1.1,immediate:reduce});
+  };
+  document.addEventListener("click",onAnchorClick);
   gsap.registerPlugin(ScrollTrigger);
   gsap.utils.toArray(".reveal").forEach(el=>gsap.from(el,{opacity:0,y:26,duration:.9,ease:"power3.out",scrollTrigger:{trigger:el,start:"top 88%"}}));
-  return()=>{cancelAnimationFrame(raf);lenis.destroy();ScrollTrigger.getAll().forEach(t=>t.kill())}},[]);
+  return()=>{document.removeEventListener("click",onAnchorClick);cancelAnimationFrame(raf);lenis.destroy();ScrollTrigger.getAll().forEach(t=>t.kill())}},[]);
  useEffect(()=>{setShownCount(12)},[area,result,useF,book,query]);
 
  const lordOf=house=>{const sign=(chart.lagna+house-1)%12;return{name:LORDS[sign],sign,planet:chart.planets.find(p=>p.name===LORDS[sign])}};

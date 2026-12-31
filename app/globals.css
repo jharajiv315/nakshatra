@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;500;600;700&display=swap');
 :root{--ink:#070a24;--ink2:#0b0f33;--cream:#efeae2;--paper:#f7f4ef;--gold:#c9a35c;--gold2:#e8c987;--violet:#9a8cff;--mut:#b9b4c9;--line:rgba(239,234,226,.14)}
-*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+*{box-sizing:border-box;margin:0}/* no CSS smooth-scroll: Lenis handles scrolling; the two fight over anchors */
 body{background:var(--ink);color:var(--cream);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 ::selection{background:var(--gold);color:var(--ink)}
 a{color:inherit;text-decoration:none}
