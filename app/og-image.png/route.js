@@ -11,12 +11,12 @@ export function GET() {
       <div style={{position:"absolute",right:176,top:301,width:28,height:28,borderRadius:"50%",background:"#c9a35c",display:"flex"}}/>
       <div style={{display:"flex",flexDirection:"column",padding:"80px",zIndex:2}}>
         <div style={{display:"flex",fontFamily:"sans-serif",fontSize:24,letterSpacing:3,fontWeight:700,color:"#c9a35c"}}>IT'S 1 AM. WHO DO YOU ASK?</div>
-        <div style={{display:"flex",fontSize:96,fontWeight:700,marginTop:18}}>Nakshatra.</div>
+        <div style={{display:"flex",fontSize:96,fontWeight:700,marginTop:18}}>Melooha.</div>
         <div style={{display:"flex",width:140,height:4,background:"#c9a35c",marginTop:22,marginBottom:26}}/>
         <div style={{display:"flex",fontSize:54,fontWeight:700}}>Astrology that shows</div>
         <div style={{display:"flex",fontSize:54,fontWeight:700,color:"#c9a35c"}}>its reasoning.</div>
         <div style={{display:"flex",fontFamily:"sans-serif",fontSize:28,color:"#c8cde6",marginTop:36}}>Graha → Nakshatra → House → Rule → Verse</div>
-        <div style={{display:"flex",fontFamily:"sans-serif",fontSize:22,fontWeight:700,color:"#a0a8c8",marginTop:52}}>nakshatraastrology.vercel.app</div>
+        <div style={{display:"flex",fontFamily:"sans-serif",fontSize:22,fontWeight:700,color:"#a0a8c8",marginTop:52}}>meloohaastrology.vercel.app</div>
       </div>
     </div>),
     {width:1200,height:630}

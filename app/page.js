@@ -135,7 +135,7 @@ export default function Page(){
  const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
 
  return <>
- <nav><div className="wrap navin"><a className="logo" href="#top">Nakshatra<b>.</b></a>
+ <nav><div className="wrap navin"><a className="logo" href="#top">Melooha<b>.</b></a>
   <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
   <div style={{display:"flex",gap:10,alignItems:"center"}}>
    <a className="btn navcta" href="#demo" style={{padding:"10px 20px"}}>Try the demo</a>
@@ -207,7 +207,7 @@ export default function Page(){
     {diary.length>0&&<div className="card" style={{marginTop:16}}><span className="tag">Prediction diary · this device</span>
      {diary.map(d=><div key={d.id} className="diaryrow"><span><b>{d.name}</b> · {d.question} · {d.when}<br/><small>{d.summary}</small></span>
       <button className="chip" onClick={()=>delDiary(d.id)} aria-label="Delete diary entry">Delete</button></div>)}
-     <p className="note" style={{marginTop:10}}>Diary + consistency check is a gap neither Melooha nor AstroTalk fills — your past answers stay visible, so the AI cannot quietly contradict itself.</p></div>}
+     <p className="note" style={{marginTop:10}}>Diary + consistency check is a gap existing astrology apps do not fill — your past answers stay visible, so the AI cannot quietly contradict itself.</p></div>}
    </div>
   </div>
  </div></section>
@@ -286,7 +286,7 @@ export default function Page(){
  </div></section>
 
  <footer><div className="wrap">
-  <p className="logo" style={{marginBottom:14}}>Nakshatra<b>.</b></p>
+  <p className="logo" style={{marginBottom:14}}>Melooha<b>.</b></p>
   <p>Built from the team's research: MoM 28 Dec 2026 (Meet Buddhadev, Zuned Bhatti, Hardi Majithiya, Sanket Shah, Chinmay Khatu, Krishnakant Rout, Darshan Waghela, Priaranjan Bera, Parth Raval), Chinmay's rules & book research, Priaranjan's library research, MVJCP market notes.</p>
   <p style={{marginTop:12}}>Astrology has no proven predictive power. Guidance and entertainment only: traditional rules as “according to this book”, never certainty, never medical/death/guaranteed-money prediction. In distress, call Tele-MANAS 14416.</p>
  </div></footer>

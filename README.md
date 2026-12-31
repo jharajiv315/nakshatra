@@ -1,11 +1,11 @@
-# Nakshatra
+# Melooha
 
 **Astrology that shows its reasoning.**
 
 Explainable Vedic astrology web demo — every answer shows its chain:
 Graha → Nakshatra → Bhava → Rule → Verse → Answer, instead of a black-box prediction.
 
-**Live:** https://nakshatra-astrology-chitra-sathi.vercel.app/
+**Live:** https://meloohaastrology.vercel.app/
 
 ## Features
 
