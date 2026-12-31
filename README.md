@@ -21,7 +21,7 @@ Graha → Nakshatra → Bhava → Rule → Verse → Answer, instead of a black-
 
 - Next.js 15 + React 19
 - Three.js (starfield + zodiac rings, pointer parallax)
-- Framer Motion + GSAP ScrollTrigger (reveals)
+- CSS motion + IntersectionObserver reveals (no animation library in First Load JS)
 - Lenis smooth scroll
 - Deployed on Vercel
 

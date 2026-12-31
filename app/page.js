@@ -1,10 +1,8 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {motion} from "framer-motion";
-import gsap from "gsap";
-import {ScrollTrigger} from "gsap/ScrollTrigger";
-import Lenis from "lenis";
-import Starfield from "../components/Starfield";
+import dynamic from "next/dynamic";
+// Three.js is decorative: load it after first paint, never in First Load JS.
+const Starfield=dynamic(()=>import("../components/Starfield"),{ssr:false,loading:()=><div className="starfield starfallback" aria-hidden="true"/>});
 import RULES from "./rules.json";
 
 const SIGNS=["Mesha · Aries","Vrishabha · Taurus","Mithuna · Gemini","Karka · Cancer","Simha · Leo","Kanya · Virgo","Tula · Libra","Vrishchika · Scorpio","Dhanu · Sagittarius","Makara · Capricorn","Kumbha · Aquarius","Meena · Pisces"];
@@ -59,24 +57,29 @@ export default function Page(){
  const city=CITIES.find(c=>c[0]===cityName)||CITIES[0];
  const chart=useMemo(()=>compute(date,time,city,unknown),[date,time,cityName,unknown]);
  useEffect(()=>{try{setDiary(JSON.parse(localStorage.getItem("nakshatra-diary")||"[]"))}catch(e){}
-  const lenis=new Lenis({duration:1.1,smoothWheel:true});let raf;const loop=t=>{lenis.raf(t);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
+  let lenis=null,raf=null,destroyed=false;
+  import("lenis").then(({default:Lenis})=>{if(destroyed)return;
+   lenis=new Lenis({duration:1.1,smoothWheel:true});
+   const loop=t=>{lenis.raf(t);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);});
   // Lenis owns the scroll position: a native #anchor jump is overridden on the
   // next Lenis frame, so "Try the demo" appeared to do nothing. Route every
-  // in-page anchor through lenis.scrollTo instead (covers nav, hero and
-  // footer CTAs, desktop and mobile menu alike).
+  // in-page anchor through lenis.scrollTo (native fallback until it loads).
   const onAnchorClick=e=>{
    const a=e.target.closest?.('a[href^="#"]');if(!a)return;
    const id=a.getAttribute("href").slice(1);if(!id)return;
    const target=document.getElementById(id);if(!target)return;
-   e.preventDefault();
-   history.pushState(null,"","#"+id);
+   e.preventDefault();history.pushState(null,"","#"+id);
    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-   lenis.scrollTo(target,{offset:id==="top"?0:-76,duration:reduce?0:1.1,immediate:reduce});
+   if(lenis)lenis.scrollTo(target,{offset:id==="top"?0:-76,duration:reduce?0:1.1,immediate:reduce});
+   else window.scrollTo({top:target.getBoundingClientRect().top+scrollY-(id==="top"?0:76),behavior:reduce?"auto":"smooth"});
   };
   document.addEventListener("click",onAnchorClick);
-  gsap.registerPlugin(ScrollTrigger);
-  gsap.utils.toArray(".reveal").forEach(el=>gsap.from(el,{opacity:0,y:26,duration:.9,ease:"power3.out",scrollTrigger:{trigger:el,start:"top 88%"}}));
-  return()=>{document.removeEventListener("click",onAnchorClick);cancelAnimationFrame(raf);lenis.destroy();ScrollTrigger.getAll().forEach(t=>t.kill())}},[]);
+  // Reveal-on-scroll without GSAP: content is visible by default (no-JS safe),
+  // .io-ready only hides elements the observer will reveal.
+  document.documentElement.classList.add("io-ready");
+  const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}}),{threshold:.08,rootMargin:"0px 0px -8% 0px"});
+  document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+  return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
  useEffect(()=>{setShownCount(12)},[area,result,useF,book,query]);
 
  const lordOf=house=>{const sign=(chart.lagna+house-1)%12;return{name:LORDS[sign],sign,planet:chart.planets.find(p=>p.name===LORDS[sign])}};
@@ -96,12 +99,12 @@ export default function Page(){
   ["Exceptions checked",`Own-sign/exaltation exception tested before any difficult result (Phaladeepika 10.6). Books disagree → BPHS followed, and we say so. “Careful” rules are never shown alone or as certain.`],
   ["Answer, with limits",fired.map(r=>`According to ${r.book} ${r.verse}: ${r.then}.`).join(" ")+" One rule is never a full prediction. Guidance, not certainty."],
  ]:[];
- const filtered=RULES.filter(r=>(area==="All"||r.area===area)&&(result==="All"||r.result===result)&&(useF==="All"||r.use===useF)&&(book==="All"||r.book===book)&&
-   (query.trim()===""||(r.id+r.topic+r.iff+r.then+r.book).toLowerCase().includes(query.toLowerCase())));
- const books=["All",...new Set(RULES.map(r=>r.book))];
+ const filtered=useMemo(()=>RULES.filter(r=>(area==="All"||r.area===area)&&(result==="All"||r.result===result)&&(useF==="All"||r.use===useF)&&(book==="All"||r.book===book)&&
+   (query.trim()===""||(r.id+r.topic+r.iff+r.then+r.book).toLowerCase().includes(query.toLowerCase()))),[area,result,useF,book,query]);
+ const books=useMemo(()=>["All",...new Set(RULES.map(r=>r.book))],[]);
  const pricePerQ=99,total=Math.min(questions*pricePerQ,cap);
  const gDetail=GRAHA.find(g=>g[0]===graha), gPos=chart?.planets.find(p=>p.name===graha);
- const cells=[[200,18],[100,18],[18,100],[18,200],[18,300],[100,382],[200,382],[300,382],[382,300],[382,200],[382,100],[300,18]];
+ const cells=[[200,44],[112,44],[44,112],[44,200],[44,288],[112,356],[200,356],[288,356],[356,288],[356,200],[356,112],[288,44]];
  const saveDiary=()=>{if(!chart)return;const entry={id:Date.now(),name:name||"—",date,place:cityName,question,
    summary:`Lagna ${SHORT[chart.lagna]} · Moon ${NAK[chart.moon.nak]} · ${fired.map(r=>r.id).join(", ")}`,when:new Date().toLocaleDateString("en-IN")};
    const next=[entry,...diary].slice(0,20);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next));setSaved("Saved to your prediction diary on this device.")};
@@ -119,12 +122,12 @@ export default function Page(){
  </nav>
 
  <header className="hero" id="top"><Starfield/><div className="wrap">
-  <motion.p className="eyebrow" initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{duration:.8}}>It's 1 am. Who do you ask?</motion.p>
-  <motion.h1 initial={{opacity:0,y:34}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.12}}>Astrology that<br/>shows its <em>reasoning.</em></motion.h1>
-  <motion.p className="lede" initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.28}}>
-   Every answer traced: Graha → Nakshatra → House → Rule → Verse. Price shown first. Human astrologer when AI is not enough.</motion.p>
-  <motion.div className="cta" initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.44}}>
-   <a className="btn" href="#demo">See my reasoning chain →</a><a className="btn ghost" href="#rules">Browse all 110 rules</a></motion.div>
+  <p className="eyebrow rise">It's 1 am. Who do you ask?</p>
+  <h1 className="rise" style={{animationDelay:".12s"}}>Astrology that<br/>shows its <em>reasoning.</em></h1>
+  <p className="lede rise" style={{animationDelay:".28s"}}>
+   Every answer traced: Graha → Nakshatra → House → Rule → Verse. Price shown first. Human astrologer when AI is not enough.</p>
+  <div className="cta rise" style={{animationDelay:".44s"}}>
+   <a className="btn" href="#demo">See my reasoning chain →</a><a className="btn ghost" href="#rules">Browse all 110 rules</a></div>
   <div className="chain">{[["Graha","9, computed"],["Nakshatra","27 mansions"],["Bhava","12 houses"],["Rule","IF → THEN"],["Verse","Book + chapter"],["Answer","Plain, capped"]].map(([a,b])=><div key={a}><small>{a}</small><span>{b}</span></div>)}</div>
   <p className="note" style={{marginTop:22}}>Why now: 19 crore+ downloads in India Jan–Nov 2026, up 107% (Sensor Tower via TechCrunch) · busiest 11 pm–2 am · 87% of AI users later seek a human. Trust is the gap — that is the product.</p>
  </div></header>
@@ -133,35 +136,45 @@ export default function Page(){
   <p className="eyebrow reveal">Explainable kundli · working demo</p>
   <h2 className="reveal">Your chart. <em>Every step shown.</em></h2>
   <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs with astronomical approximations (labelled, not hidden). Production replaces this with Swiss Ephemeris + Lahiri, golden-tested on 100+ charts. Change any input — chart, rules and answer update instantly.</p>
+  {chart&&<div className="summary reveal" aria-label="Chart summary">
+   <div><small>Lagna</small><b>{SIGNS[chart.lagna]}</b></div>
+   <div><small>Moon nakshatra</small><b>{NAK[chart.moon.nak]} · pada {chart.moon.pada}</b></div>
+   <div><small>Dasha at birth</small><b>{chart.dashaLord} · ≈{chart.dashaBalance} yrs</b></div>
+   <div><small>{question} lord</small><b>{lord?`${lord.name} · house ${lord.planet.house}`:"—"}</b></div>
+  </div>}
   <div className="demo">
    <div className="panel reveal">
+    <div className="panelhead"><h3>Birth details</h3><span className="livebadge"><i/>Live compute</span></div>
     <label htmlFor="nm">Name</label><input id="nm" value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/>
-    <label htmlFor="dt">Date of birth</label><input id="dt" type="date" value={date} onChange={e=>setDate(e.target.value)}/>
-    <label htmlFor="tm">Time of birth</label><input id="tm" type="time" value={time} disabled={unknown} onChange={e=>setTime(e.target.value)}/>
+    <div className="formrow"><div><label htmlFor="dt">Date of birth</label><input id="dt" type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
+    <div><label htmlFor="tm">Time of birth</label><input id="tm" type="time" value={time} disabled={unknown} onChange={e=>setTime(e.target.value)}/></div></div>
     <label style={{display:"flex",gap:10,alignItems:"center",textTransform:"none",letterSpacing:0,fontSize:14}}>
      <input type="checkbox" checked={unknown} onChange={e=>setUnknown(e.target.checked)} style={{width:"auto"}}/> I don't know my birth time</label>
     <label htmlFor="pl">Place of birth</label>
     <select id="pl" value={cityName} onChange={e=>setCityName(e.target.value)}>{CITIES.map(c=><option key={c[0]}>{c[0]}</option>)}</select>
     <label>Question</label>
-    <div className="chips" style={{margin:"0 0 6px"}}>{["Marriage","Career"].map(q=><button key={q} className={"chip"+(question===q?" on":"")} onClick={()=>setQuestion(q)}>{q}</button>)}</div>
+    <div className="seg" role="tablist" aria-label="Question">{["Marriage","Career"].map(q=><button key={q} role="tab" aria-selected={question===q} className={question===q?"on":""} onClick={()=>setQuestion(q)}>{q==="Marriage"?"♀ Marriage":"♄ Career"}</button>)}</div>
     {unknown&&<p className="note" style={{color:"#e8c987"}}>Time unknown: lagna and houses are unreliable, so treat house-based rules as provisional. We never guess silently.</p>}
     {chart&&<><svg className="kundli" viewBox="0 0 400 400" style={{marginTop:20}} role="img" aria-label={`North Indian kundli, lagna ${SIGNS[chart.lagna]}`}>
      <rect x="8" y="8" width="384" height="384" fill="none" stroke="#c9a35c" strokeWidth="1.4"/>
      <path d="M8 8 L392 392 M392 8 L8 392 M200 8 L392 200 L200 392 L8 200 Z" fill="none" stroke="rgba(239,234,226,.35)"/>
      {cells.map(([x,y],i)=>{const sign=(chart.lagna+i)%12;const marks=chart.planets.filter(p=>p.sign===sign).map(p=>p.sym);
-      return <g key={i}><text x={x} y={y} textAnchor="middle" fill={i===0?"#e8c987":"#b9b4c9"} fontSize="13" fontFamily="Fraunces,serif">{sign+1}</text>
-      {marks.length>0&&<text x={x} y={y+20} textAnchor="middle" fill="#efeae2" fontSize="15">{marks.join(" ")}</text>}</g>})}
-     <text x="200" y="196" textAnchor="middle" fill="#e8c987" fontSize="15" fontFamily="Fraunces,serif">{name||"—"}</text>
+      const focus=i===(question==="Marriage"?6:9);
+      return <g key={i}>{(focus||i===0)&&<circle cx={x} cy={y+4} r="27" fill={focus?"rgba(201,163,92,.16)":"rgba(154,140,255,.13)"} stroke={focus?"rgba(232,201,135,.65)":"rgba(154,140,255,.45)"} strokeDasharray="3 4"/>}
+      <text x={x} y={y-2} textAnchor="middle" fill={i===0||focus?"#e8c987":"#b9b4c9"} fontSize="13" fontFamily="var(--font-serif),serif">{sign+1}</text>
+      {marks.length>0&&<text x={x} y={y+17} textAnchor="middle" fill="#efeae2" fontSize={marks.length>3?12.5:15}>{marks.slice(0,4).join(" ")}</text>}
+      {marks.length>4&&<text x={x} y={y+31} textAnchor="middle" fill="#efeae2" fontSize="12.5">{marks.slice(4).join(" ")}</text>}</g>})}
+     <text x="200" y="196" textAnchor="middle" fill="#e8c987" fontSize="15" fontFamily="var(--font-serif),serif">{name||"—"}</text>
      <text x="200" y="218" textAnchor="middle" fill="#b9b4c9" fontSize="11.5">{SIGNS[chart.lagna]}</text>
     </svg>
-    <div className="ptable">{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
+    <div className="ptable"><div className="prow phead" aria-hidden="true"><span>Graha</span><span>Sign · degree</span><span>House</span><span>Nakshatra</span></div>{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
       <span>{p.sym} {p.name}</span><span>{SHORT[p.sign]} {p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} {p.pada}</span></button>)}</div>
     <p className="note" style={{marginTop:14}}>Moon nakshatra {NAK[chart.moon.nak]} pada {chart.moon.pada} → {chart.dashaLord} dasha, ≈{chart.dashaBalance} yrs balance at birth.</p></>}
    </div>
    <div className="reveal">
     {steps.map(([t,p],i)=><button key={t} className={"step"+(step===i?" on":"")} onClick={()=>setStep(i)} aria-expanded={step===i} style={{width:"100%",textAlign:"left",font:"inherit",color:"inherit"}}>
-     <span className="n">{i+1}</span><span><h4>{t}</h4>{step===i&&<motion.p initial={{opacity:0,y:6}} animate={{opacity:1,y:0}}>{p}</motion.p>}</span></button>)}
-    <div className="card" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
+     <span className="n">{i+1}</span><span className="stepmain"><h4>{t}<span className="chev" aria-hidden="true">›</span></h4>{step===i&&<p className="stepbody">{p}</p>}</span></button>)}
+    <div className="card answer" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
      {fired.map(r=><p key={r.id} style={{color:"var(--cream)",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"var(--gold2)",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use} · astrologer check pending</span></p>)}
      <p className="note">Weighed with the full chart and current dasha in production. One rule ≠ full prediction.</p>
      <button className="btn" style={{marginTop:16}} onClick={saveDiary}>Save to prediction diary</button>
@@ -188,9 +201,9 @@ export default function Page(){
   </div>
   <p className="note reveal" style={{margin:"14px 0 20px"}}>Showing {Math.min(shownCount,filtered.length)} of {filtered.length} matching rules (110 total).</p>
   {filtered.length===0?<p className="lede">No rule matches. Clear the search or filters.</p>:
-  <div className="grid g2">{filtered.slice(0,shownCount).map(r=><motion.div layout key={r.id} className="rule" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}}>
+  <div className="grid g2">{filtered.slice(0,shownCount).map(r=><div key={r.id} className="rule">
    <span className="tag">{r.id} · {r.area} · {r.topic}</span><p><b>IF</b> {r.iff}</p><p style={{marginTop:8}}><b>THEN</b> {r.then}</p>
-   <p className="src">{r.book} {r.verse} · {r.result} · Use: {r.use} · Check: {r.check}</p></motion.div>)}</div>}
+   <p className="src">{r.book} {r.verse} · {r.result} · Use: {r.use} · Check: {r.check}</p></div>)}</div>}
   {shownCount<filtered.length&&<button className="btn ghost" style={{marginTop:26}} onClick={()=>setShownCount(shownCount+24)}>Show more rules ({filtered.length-shownCount} left)</button>}
  </div></section>
 
@@ -227,7 +240,7 @@ export default function Page(){
    {[["Ephemeris","pyswisseph3, sidereal, Lahiri. Licence first: AGPL vs ~CHF 700 professional — biggest launch risk, decide before public release."],
      ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas, drishti. Golden set: 100+ charts vs Jagannatha Hora."],
      ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
-     ["Frontend","Next.js + React, SVG kundli, Three.js, Framer Motion, GSAP, Lenis — this page."],
+     ["Frontend","Next.js + React, SVG kundli, lazy Three.js starfield, CSS motion, Lenis — this page."],
      ["Safety","Adults only, caps, distress signposting (Tele-MANAS 14416), DPDP consent/deletion, no death/health/money certainty."],
      ["Status, honestly","This demo is static with approximate positions. Backend above is the MVP plan, not live yet."]].map(([t,p])=>
    <div className="card reveal" key={t}><h3>{t}</h3><p>{p}</p></div>)}
