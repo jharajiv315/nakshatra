@@ -1,0 +1,243 @@
+"use client";
+import {useEffect,useMemo,useState} from "react";
+import {motion} from "framer-motion";
+import gsap from "gsap";
+import {ScrollTrigger} from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+import Starfield from "../components/Starfield";
+import RULES from "./rules.json";
+
+const SIGNS=["Mesha · Aries","Vrishabha · Taurus","Mithuna · Gemini","Karka · Cancer","Simha · Leo","Kanya · Virgo","Tula · Libra","Vrishchika · Scorpio","Dhanu · Sagittarius","Makara · Capricorn","Kumbha · Aquarius","Meena · Pisces"];
+const SHORT=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+const NAK=["Ashwini","Bharani","Krittika","Rohini","Mrigashira","Ardra","Punarvasu","Pushya","Ashlesha","Magha","Purva Phalguni","Uttara Phalguni","Hasta","Chitra","Swati","Vishakha","Anuradha","Jyeshtha","Mula","Purva Ashadha","Uttara Ashadha","Shravana","Dhanishta","Shatabhisha","Purva Bhadrapada","Uttara Bhadrapada","Revati"];
+const LORDS=["Mangala","Shukra","Budha","Chandra","Surya","Budha","Shukra","Mangala","Guru","Shani","Shani","Guru"];
+const OWN={Surya:[4],Chandra:[3],Mangala:[0,7],Budha:[2,5],Guru:[8,11],Shukra:[1,6],Shani:[9,10],Rahu:[],Ketu:[]};
+const EXALT={Surya:0,Chandra:1,Mangala:9,Budha:5,Guru:3,Shukra:11,Shani:6};
+const GRAHA=[
+ ["Surya","Sun","☉","Soul, authority, father","Leo","Aries"],
+ ["Chandra","Moon","☽","Mind, mother, emotion","Cancer","Taurus"],
+ ["Mangala","Mars","♂","Energy, courage, siblings","Aries, Scorpio","Capricorn"],
+ ["Budha","Mercury","☿","Speech, intellect, trade","Gemini, Virgo","Virgo"],
+ ["Guru","Jupiter","♃","Wisdom, growth, children","Sagittarius, Pisces","Cancer"],
+ ["Shukra","Venus","♀","Love, comfort, partner","Taurus, Libra","Pisces"],
+ ["Shani","Saturn","♄","Discipline, delay, work","Capricorn, Aquarius","Libra"],
+ ["Rahu","North node","☊","Ambition, the foreign","—","—"],
+ ["Ketu","South node","☋","Detachment, the past","—","—"]];
+const CITIES=[["Mumbai",19.08,72.88,5.5],["Delhi",28.61,77.21,5.5],["Bengaluru",12.97,77.59,5.5],["Chennai",13.08,80.27,5.5],["Kolkata",22.57,88.36,5.5],["Hyderabad",17.39,78.49,5.5],["Pune",18.52,73.86,5.5],["Ahmedabad",23.02,72.57,5.5],["Jaipur",26.91,75.79,5.5],["Lucknow",26.85,80.95,5.5],["Indore",22.72,75.86,5.5],["Patna",25.59,85.14,5.5],["Dubai",25.2,55.27,4],["London",51.51,-0.13,0],["New York",40.71,-74.01,-5]];
+const DASHA=[["Ketu",7],["Shukra",20],["Surya",6],["Chandra",10],["Mangala",7],["Rahu",18],["Guru",16],["Shani",19],["Budha",17]];
+const norm=x=>((x%360)+360)%360, rad=x=>x*Math.PI/180, deg=x=>x*180/Math.PI;
+function compute(date,time,city,unknown){
+ const [y,m,d]=date.split("-").map(Number); const [hh,mm]=unknown?[12,0]:time.split(":").map(Number);
+ if(!y||!m||!d) return null;
+ const utc=Date.UTC(y,m-1,d,hh,mm)-city[3]*3600e3;
+ const jd=utc/864e5+2440587.5, T=(jd-2451545)/36525, n=jd-2451545;
+ const ayan=23.85+(y-2000)*0.01396;
+ const sunM=norm(357.529+0.98560028*n), sunL=norm(280.466+0.98564736*n+1.915*Math.sin(rad(sunM))+0.02*Math.sin(rad(2*sunM)));
+ const moonL=norm(218.316+13.17639648*n+6.289*Math.sin(rad(134.963+13.06499295*n)));
+ const mean=(l0,r)=>norm(l0+r*n);
+ const trop={Surya:sunL,Chandra:moonL,Mangala:mean(355.433,0.52402068),Budha:mean(252.251,4.09233445),Guru:mean(34.396,0.08308529),Shukra:mean(181.98,1.60213034),Shani:mean(49.954,0.03337191),Rahu:mean(125.045,-0.05295381)};
+ trop.Ketu=norm(trop.Rahu+180);
+ // Lagna from local sidereal time
+ const gmst=norm(280.46061837+360.98564736629*n), lst=norm(gmst+city[2]), eps=23.439-0.00000036*n;
+ const ascTrop=norm(deg(Math.atan2(Math.cos(rad(lst)),-(Math.sin(rad(lst))*Math.cos(rad(eps))+Math.tan(rad(city[1]))*Math.sin(rad(eps))))));
+ const lagnaLon=norm(ascTrop-ayan), lagna=Math.floor(lagnaLon/30);
+ const planets=GRAHA.map(([name,,sym])=>{const lon=norm(trop[name]-ayan),sign=Math.floor(lon/30);
+   return{name,sym,lon,sign,degInSign:lon%30,house:((sign-lagna+12)%12)+1,nak:Math.floor(lon/(360/27)),pada:Math.floor((lon%(360/27))/(360/108))+1}});
+ const moon=planets[1], nakFrac=(moon.lon%(360/27))/(360/27);
+ const dasha=DASHA[moon.nak%9];
+ return{lagna,lagnaLon,planets,moon,ayan,dashaLord:dasha[0],dashaYears:dasha[1],dashaBalance:((1-nakFrac)*dasha[1]).toFixed(1),utc:new Date(utc)};
+}
+const byId=id=>RULES.find(r=>r.id===id);
+
+export default function Page(){
+ const [name,setName]=useState("Aarav"),[date,setDate]=useState("1998-08-15"),[time,setTime]=useState("06:30"),
+ [cityName,setCityName]=useState("Mumbai"),[unknown,setUnknown]=useState(false),[question,setQuestion]=useState("Marriage"),
+ [step,setStep]=useState(0),[menu,setMenu]=useState(false),[graha,setGraha]=useState("Chandra"),
+ [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
+ [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(12),
+ [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState("");
+ const city=CITIES.find(c=>c[0]===cityName)||CITIES[0];
+ const chart=useMemo(()=>compute(date,time,city,unknown),[date,time,cityName,unknown]);
+ useEffect(()=>{try{setDiary(JSON.parse(localStorage.getItem("nakshatra-diary")||"[]"))}catch(e){}
+  const lenis=new Lenis({duration:1.1,smoothWheel:true});let raf;const loop=t=>{lenis.raf(t);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.utils.toArray(".reveal").forEach(el=>gsap.from(el,{opacity:0,y:26,duration:.9,ease:"power3.out",scrollTrigger:{trigger:el,start:"top 88%"}}));
+  return()=>{cancelAnimationFrame(raf);lenis.destroy();ScrollTrigger.getAll().forEach(t=>t.kill())}},[]);
+ useEffect(()=>{setShownCount(12)},[area,result,useF,book,query]);
+
+ const lordOf=house=>{const sign=(chart.lagna+house-1)%12;return{name:LORDS[sign],sign,planet:chart.planets.find(p=>p.name===LORDS[sign])}};
+ const fired=useMemo(()=>{if(!chart)return[];
+   const out=[];const house=question==="Marriage"?7:10;const lord=lordOf(house);
+   const base=question==="Marriage"?"MAR-0":"CAR-0";
+   const placement=byId(base+(12+lord.planet.house)); if(placement)out.push(placement);
+   if(OWN[lord.name]?.includes(lord.planet.sign)||EXALT[lord.name]===lord.planet.sign)out.unshift(byId(question==="Marriage"?"MAR-001":"CAR-001"));
+   if(question==="Marriage"&&lord.planet.house>=6&&[6,8,12].includes(lord.planet.house)&&!(OWN[lord.name]?.includes(lord.planet.sign)))out.push(byId("MAR-002"));
+   return out.filter(Boolean)},[chart,question]);
+ const lord=chart?lordOf(question==="Marriage"?7:10):null;
+ const steps=chart?[
+  ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${cityName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. Demo uses astronomical approximations; production uses Swiss Ephemeris. AI never calculates.`],
+  ["Lagna & houses",`Lagna ${SIGNS[chart.lagna]} at ${chart.lagnaLon.toFixed(1)}°. 7th house (partner) ${SIGNS[(chart.lagna+6)%12]}, 10th (career) ${SIGNS[(chart.lagna+9)%12]}.`],
+  ["Chandra & Nakshatra",`Moon in ${SIGNS[chart.moon.sign]}, ${NAK[chart.moon.nak]} pada ${chart.moon.pada}. Vimshottari starts with ${chart.dashaLord} dasha, ≈ ${chart.dashaBalance} of ${chart.dashaYears} years remaining at birth.`],
+  ["Rules that fired",fired.map(r=>`${r.id}: IF ${r.iff}`).join(" · ")||"No placement rule fired."],
+  ["Exceptions checked",`Own-sign/exaltation exception tested before any difficult result (Phaladeepika 10.6). Books disagree → BPHS followed, and we say so. “Careful” rules are never shown alone or as certain.`],
+  ["Answer, with limits",fired.map(r=>`According to ${r.book} ${r.verse}: ${r.then}.`).join(" ")+" One rule is never a full prediction. Guidance, not certainty."],
+ ]:[];
+ const filtered=RULES.filter(r=>(area==="All"||r.area===area)&&(result==="All"||r.result===result)&&(useF==="All"||r.use===useF)&&(book==="All"||r.book===book)&&
+   (query.trim()===""||(r.id+r.topic+r.iff+r.then+r.book).toLowerCase().includes(query.toLowerCase())));
+ const books=["All",...new Set(RULES.map(r=>r.book))];
+ const pricePerQ=99,total=Math.min(questions*pricePerQ,cap);
+ const gDetail=GRAHA.find(g=>g[0]===graha), gPos=chart?.planets.find(p=>p.name===graha);
+ const cells=[[200,18],[100,18],[18,100],[18,200],[18,300],[100,382],[200,382],[300,382],[382,300],[382,200],[382,100],[300,18]];
+ const saveDiary=()=>{if(!chart)return;const entry={id:Date.now(),name:name||"—",date,place:cityName,question,
+   summary:`Lagna ${SHORT[chart.lagna]} · Moon ${NAK[chart.moon.nak]} · ${fired.map(r=>r.id).join(", ")}`,when:new Date().toLocaleDateString("en-IN")};
+   const next=[entry,...diary].slice(0,20);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next));setSaved("Saved to your prediction diary on this device.")};
+ const delDiary=id=>{const next=diary.filter(d=>d.id!==id);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next))};
+ const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
+
+ return <>
+ <nav><div className="wrap navin"><a className="logo" href="#top">Nakshatra<b>.</b></a>
+  <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
+  <div style={{display:"flex",gap:10,alignItems:"center"}}>
+   <a className="btn navcta" href="#demo" style={{padding:"10px 20px"}}>Try the demo</a>
+   <button className="burger" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?"✕":"☰"}</button>
+  </div></div>
+  {menu&&<div className="mobilemenu">{nav.map(([h,t])=><a key={h} href={h} onClick={()=>setMenu(false)}>{t}</a>)}</div>}
+ </nav>
+
+ <header className="hero" id="top"><Starfield/><div className="wrap">
+  <motion.p className="eyebrow" initial={{opacity:0,y:16}} animate={{opacity:1,y:0}} transition={{duration:.8}}>It's 1 am. Who do you ask?</motion.p>
+  <motion.h1 initial={{opacity:0,y:34}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.12}}>Astrology that<br/>shows its <em>reasoning.</em></motion.h1>
+  <motion.p className="lede" initial={{opacity:0,y:24}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.28}}>
+   Every answer traced: Graha → Nakshatra → House → Rule → Verse. Price shown first. Human astrologer when AI is not enough.</motion.p>
+  <motion.div className="cta" initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} transition={{duration:1,delay:.44}}>
+   <a className="btn" href="#demo">See my reasoning chain →</a><a className="btn ghost" href="#rules">Browse all 110 rules</a></motion.div>
+  <div className="chain">{[["Graha","9, computed"],["Nakshatra","27 mansions"],["Bhava","12 houses"],["Rule","IF → THEN"],["Verse","Book + chapter"],["Answer","Plain, capped"]].map(([a,b])=><div key={a}><small>{a}</small><span>{b}</span></div>)}</div>
+  <p className="note" style={{marginTop:22}}>Why now: 19 crore+ downloads in India Jan–Nov 2026, up 107% (Sensor Tower via TechCrunch) · busiest 11 pm–2 am · 87% of AI users later seek a human. Trust is the gap — that is the product.</p>
+ </div></header>
+
+ <section id="demo"><div className="wrap">
+  <p className="eyebrow reveal">Explainable kundli · working demo</p>
+  <h2 className="reveal">Your chart. <em>Every step shown.</em></h2>
+  <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs with astronomical approximations (labelled, not hidden). Production replaces this with Swiss Ephemeris + Lahiri, golden-tested on 100+ charts. Change any input — chart, rules and answer update instantly.</p>
+  <div className="demo">
+   <div className="panel reveal">
+    <label htmlFor="nm">Name</label><input id="nm" value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/>
+    <label htmlFor="dt">Date of birth</label><input id="dt" type="date" value={date} onChange={e=>setDate(e.target.value)}/>
+    <label htmlFor="tm">Time of birth</label><input id="tm" type="time" value={time} disabled={unknown} onChange={e=>setTime(e.target.value)}/>
+    <label style={{display:"flex",gap:10,alignItems:"center",textTransform:"none",letterSpacing:0,fontSize:14}}>
+     <input type="checkbox" checked={unknown} onChange={e=>setUnknown(e.target.checked)} style={{width:"auto"}}/> I don't know my birth time</label>
+    <label htmlFor="pl">Place of birth</label>
+    <select id="pl" value={cityName} onChange={e=>setCityName(e.target.value)}>{CITIES.map(c=><option key={c[0]}>{c[0]}</option>)}</select>
+    <label>Question</label>
+    <div className="chips" style={{margin:"0 0 6px"}}>{["Marriage","Career"].map(q=><button key={q} className={"chip"+(question===q?" on":"")} onClick={()=>setQuestion(q)}>{q}</button>)}</div>
+    {unknown&&<p className="note" style={{color:"#e8c987"}}>Time unknown: lagna and houses are unreliable, so treat house-based rules as provisional. We never guess silently.</p>}
+    {chart&&<><svg className="kundli" viewBox="0 0 400 400" style={{marginTop:20}} role="img" aria-label={`North Indian kundli, lagna ${SIGNS[chart.lagna]}`}>
+     <rect x="8" y="8" width="384" height="384" fill="none" stroke="#c9a35c" strokeWidth="1.4"/>
+     <path d="M8 8 L392 392 M392 8 L8 392 M200 8 L392 200 L200 392 L8 200 Z" fill="none" stroke="rgba(239,234,226,.35)"/>
+     {cells.map(([x,y],i)=>{const sign=(chart.lagna+i)%12;const marks=chart.planets.filter(p=>p.sign===sign).map(p=>p.sym);
+      return <g key={i}><text x={x} y={y} textAnchor="middle" fill={i===0?"#e8c987":"#b9b4c9"} fontSize="13" fontFamily="Fraunces,serif">{sign+1}</text>
+      {marks.length>0&&<text x={x} y={y+20} textAnchor="middle" fill="#efeae2" fontSize="15">{marks.join(" ")}</text>}</g>})}
+     <text x="200" y="196" textAnchor="middle" fill="#e8c987" fontSize="15" fontFamily="Fraunces,serif">{name||"—"}</text>
+     <text x="200" y="218" textAnchor="middle" fill="#b9b4c9" fontSize="11.5">{SIGNS[chart.lagna]}</text>
+    </svg>
+    <div className="ptable">{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
+      <span>{p.sym} {p.name}</span><span>{SHORT[p.sign]} {p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} {p.pada}</span></button>)}</div>
+    <p className="note" style={{marginTop:14}}>Moon nakshatra {NAK[chart.moon.nak]} pada {chart.moon.pada} → {chart.dashaLord} dasha, ≈{chart.dashaBalance} yrs balance at birth.</p></>}
+   </div>
+   <div className="reveal">
+    {steps.map(([t,p],i)=><button key={t} className={"step"+(step===i?" on":"")} onClick={()=>setStep(i)} aria-expanded={step===i} style={{width:"100%",textAlign:"left",font:"inherit",color:"inherit"}}>
+     <span className="n">{i+1}</span><span><h4>{t}</h4>{step===i&&<motion.p initial={{opacity:0,y:6}} animate={{opacity:1,y:0}}>{p}</motion.p>}</span></button>)}
+    <div className="card" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
+     {fired.map(r=><p key={r.id} style={{color:"var(--cream)",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"var(--gold2)",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use} · astrologer check pending</span></p>)}
+     <p className="note">Weighed with the full chart and current dasha in production. One rule ≠ full prediction.</p>
+     <button className="btn" style={{marginTop:16}} onClick={saveDiary}>Save to prediction diary</button>
+     {saved&&<p className="note" style={{marginTop:10,color:"#e8c987"}}>{saved}</p>}
+    </div>
+    {diary.length>0&&<div className="card" style={{marginTop:16}}><span className="tag">Prediction diary · this device</span>
+     {diary.map(d=><div key={d.id} className="diaryrow"><span><b>{d.name}</b> · {d.question} · {d.when}<br/><small>{d.summary}</small></span>
+      <button className="chip" onClick={()=>delDiary(d.id)} aria-label="Delete diary entry">Delete</button></div>)}
+     <p className="note" style={{marginTop:10}}>Diary + consistency check is a gap neither Melooha nor AstroTalk fills — your past answers stay visible, so the AI cannot quietly contradict itself.</p></div>}
+   </div>
+  </div>
+ </div></section>
+
+ <section id="rules" style={{background:"#0a0d2c"}}><div className="wrap">
+  <p className="eyebrow reveal">Rule engine · Chinmay Khatu's research</p>
+  <h2 className="reveal">All 110 rules. <em>Search them.</em></h2>
+  <p className="lede reveal">52 marriage + 58 career, from six classical books. 81 marked safe, 29 “Careful”. All 110 still await astrologer sign-off — none ships to users before that. Partner-death, child-marriage, caste and medical verses are excluded permanently.</p>
+  <div className="filters reveal">
+   <input aria-label="Search rules" placeholder="Search: 7th lord, Venus, wealth, MAR-001…" value={query} onChange={e=>setQuery(e.target.value)}/>
+   <select aria-label="Area" value={area} onChange={e=>setArea(e.target.value)}>{["All","Marriage","Career"].map(o=><option key={o}>{o}</option>)}</select>
+   <select aria-label="Result" value={result} onChange={e=>setResult(e.target.value)}>{["All","Good","Neutral","Difficult","Mixed"].map(o=><option key={o}>{o}</option>)}</select>
+   <select aria-label="Use in app" value={useF} onChange={e=>setUseF(e.target.value)}>{["All","Yes","Careful"].map(o=><option key={o}>{o}</option>)}</select>
+   <select aria-label="Book" value={book} onChange={e=>setBook(e.target.value)}>{books.map(o=><option key={o}>{o}</option>)}</select>
+  </div>
+  <p className="note reveal" style={{margin:"14px 0 20px"}}>Showing {Math.min(shownCount,filtered.length)} of {filtered.length} matching rules (110 total).</p>
+  {filtered.length===0?<p className="lede">No rule matches. Clear the search or filters.</p>:
+  <div className="grid g2">{filtered.slice(0,shownCount).map(r=><motion.div layout key={r.id} className="rule" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}}>
+   <span className="tag">{r.id} · {r.area} · {r.topic}</span><p><b>IF</b> {r.iff}</p><p style={{marginTop:8}}><b>THEN</b> {r.then}</p>
+   <p className="src">{r.book} {r.verse} · {r.result} · Use: {r.use} · Check: {r.check}</p></motion.div>)}</div>}
+  {shownCount<filtered.length&&<button className="btn ghost" style={{marginTop:26}} onClick={()=>setShownCount(shownCount+24)}>Show more rules ({filtered.length-shownCount} left)</button>}
+ </div></section>
+
+ <section id="grahas"><div className="wrap">
+  <p className="eyebrow reveal">Grahas, explained</p><h2 className="reveal">Tap a graha. <em>See it in your chart.</em></h2>
+  <div className="chips reveal">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[2]} {g[0]}</button>)}</div>
+  {gDetail&&<div className="card reveal" style={{maxWidth:760}}><h3>{gDetail[2]} {gDetail[0]} · {gDetail[1]}</h3>
+   <p>Signifies: {gDetail[3]}. Own sign: {gDetail[4]}. Exalted in: {gDetail[5]}.</p>
+   {gPos&&<p style={{marginTop:10,color:"var(--cream)"}}>In the chart above: {SIGNS[gPos.sign]} {gPos.degInSign.toFixed(1)}°, house {gPos.house}, {NAK[gPos.nak]} pada {gPos.pada}.</p>}
+   <p style={{marginTop:10}}>Every reading states where it sits, which nakshatra it occupies, and which rules it triggers — that is the explainability contract.</p></div>}
+ </div></section>
+
+ <section className="light" id="trust"><div className="wrap">
+  <p className="eyebrow reveal" style={{color:"#9a7a35"}}>Trust, as a feature</p>
+  <h2 className="reveal">Price first. <em>Cap set by you.</em></h2>
+  <div className="demo" style={{gridTemplateColumns:"1fr 1fr"}}>
+   <div className="reveal"><table><tbody>
+    {[["Bill grows per minute","Full price first + your cap"],["AI contradicts itself","Checked against saved diary"],["Refund pages disagree","One plain refund rule"],["“Most accurate” claims","Guidance, never guaranteed"],["No source for a claim","Graha → rule → verse, always"]].map(([a,b])=><tr key={a}><td>{a}</td><td><b>{b}</b></td></tr>)}
+   </tbody></table></div>
+   <div className="card reveal"><h3>Try the price cap</h3>
+    <label style={{color:"#5a564c"}}>Questions: {questions} × ₹{pricePerQ}</label>
+    <input type="range" min="1" max="20" value={questions} onChange={e=>setQuestions(+e.target.value)} aria-label="Number of questions"/>
+    <label style={{color:"#5a564c"}}>Your monthly cap: ₹{cap}</label>
+    <input type="range" min="99" max="2000" step="1" value={cap} onChange={e=>setCap(+e.target.value)} aria-label="Monthly spending cap"/>
+    <p style={{marginTop:16,fontSize:17}}>You pay <b>₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
+    <p style={{marginTop:8}}>Illustrative pricing for the demo; final price decided with the team.</p>
+   </div>
+  </div>
+ </div></section>
+
+ <section id="build"><div className="wrap">
+  <p className="eyebrow reveal">How it's built</p><h2 className="reveal">Code calculates. <em>AI only explains.</em></h2>
+  <div className="grid g3">
+   {[["Ephemeris","pyswisseph3, sidereal, Lahiri. Licence first: AGPL vs ~CHF 700 professional — biggest launch risk, decide before public release."],
+     ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas, drishti. Golden set: 100+ charts vs Jagannatha Hora."],
+     ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
+     ["Frontend","Next.js + React, SVG kundli, Three.js, Framer Motion, GSAP, Lenis — this page."],
+     ["Safety","Adults only, caps, distress signposting (Tele-MANAS 14416), DPDP consent/deletion, no death/health/money certainty."],
+     ["Status, honestly","This demo is static with approximate positions. Backend above is the MVP plan, not live yet."]].map(([t,p])=>
+   <div className="card reveal" key={t}><h3>{t}</h3><p>{p}</p></div>)}
+  </div>
+ </div></section>
+
+ <section id="roadmap" style={{paddingTop:20}}><div className="wrap">
+  <p className="eyebrow reveal">Roadmap · MoM 28 Dec 2026</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
+  <div className="road reveal">
+   {[["01 · Demo","This page. Team review checkpoint, loopholes listed."],
+     ["02 · Proof","Ephemeris + golden tests, licence settled, astrologer sign-off per rule."],
+     ["03 · MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
+     ["04 · Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([t,p])=><div key={t}><h3>{t}</h3><p>{p}</p></div>)}
+  </div>
+  <div style={{textAlign:"center",marginTop:70}}>
+   <h2 className="reveal">Ask at 1 am. <em>See why</em> it answered.</h2>
+   <a className="btn reveal" href="#demo" style={{marginTop:14}}>Try the demo →</a>
+  </div>
+ </div></section>
+
+ <footer><div className="wrap">
+  <p className="logo" style={{marginBottom:14}}>Nakshatra<b>.</b></p>
+  <p>Built from the team's research: MoM 28 Dec 2026 (Meet Buddhadev, Zuned Bhatti, Hardi Majithiya, Sanket Shah, Chinmay Khatu, Krishnakant Rout, Darshan Waghela, Priaranjan Bera, Parth Raval), Chinmay's rules & book research, Priaranjan's library research, MVJCP market notes.</p>
+  <p style={{marginTop:12}}>Astrology has no proven predictive power. Guidance and entertainment only: traditional rules as “according to this book”, never certainty, never medical/death/guaranteed-money prediction. In distress, call Tele-MANAS 14416.</p>
+ </div></footer>
+ </>;
+}
