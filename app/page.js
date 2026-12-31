@@ -21,7 +21,8 @@ const GRAHA=[
  ["Shani","Saturn","♄","Discipline, delay, work","Capricorn, Aquarius","Libra"],
  ["Rahu","North node","☊","Ambition, the foreign","—","—"],
  ["Ketu","South node","☋","Detachment, the past","—","—"]];
-const CITIES=[["Mumbai",19.08,72.88,5.5],["Delhi",28.61,77.21,5.5],["Bengaluru",12.97,77.59,5.5],["Chennai",13.08,80.27,5.5],["Kolkata",22.57,88.36,5.5],["Hyderabad",17.39,78.49,5.5],["Pune",18.52,73.86,5.5],["Ahmedabad",23.02,72.57,5.5],["Jaipur",26.91,75.79,5.5],["Lucknow",26.85,80.95,5.5],["Indore",22.72,75.86,5.5],["Patna",25.59,85.14,5.5],["Dubai",25.2,55.27,4],["London",51.51,-0.13,0],["New York",40.71,-74.01,-5]];
+const CITIES=[["Mumbai",19.08,72.88,5.5],["Delhi",28.61,77.21,5.5],["Bengaluru",12.97,77.59,5.5],["Chennai",13.08,80.27,5.5],["Kolkata",22.57,88.36,5.5],["Hyderabad",17.39,78.49,5.5],["Pune",18.52,73.86,5.5],["Ahmedabad",23.02,72.57,5.5],["Jaipur",26.91,75.79,5.5],["Lucknow",26.85,80.95,5.5],["Indore",22.72,75.86,5.5],["Patna",25.59,85.14,5.5],["Surat",21.17,72.83,5.5],["Nagpur",21.15,79.09,5.5],["Bhopal",23.26,77.41,5.5],["Visakhapatnam",17.69,83.22,5.5],["Kochi",9.93,76.27,5.5],["Coimbatore",11.02,76.96,5.5],["Vadodara",22.31,73.18,5.5],["Ludhiana",30.90,75.86,5.5],["Agra",27.18,78.01,5.5],["Nashik",20.01,73.79,5.5],["Rajkot",22.30,70.80,5.5],["Meerut",28.98,77.71,5.5],["Varanasi",25.32,82.99,5.5],["Srinagar",34.08,74.80,5.5],["Aurangabad",19.88,75.34,5.5],["Dhanbad",23.80,86.43,5.5],["Amritsar",31.63,74.87,5.5],["Allahabad (Prayagraj)",25.44,81.85,5.5],["Ranchi",23.34,85.31,5.5],["Howrah",22.60,88.31,5.5],["Guwahati",26.14,91.74,5.5],["Chandigarh",30.73,76.78,5.5],["Mysuru",12.30,76.64,5.5],["Thiruvananthapuram",8.52,76.94,5.5],["Bhubaneswar",20.30,85.82,5.5],["Dehradun",30.32,78.03,5.5],["Raipur",21.25,81.63,5.5],["Madurai",9.93,78.12,5.5],["Kanpur",26.45,80.33,5.5],["Thane",19.22,72.98,5.5],["Navi Mumbai",19.03,73.03,5.5],["Kalyan",19.24,73.13,5.5],["Vasai-Virar",19.39,72.82,5.5],["Mira Road",19.28,72.86,5.5],["Gorakhpur",26.76,83.37,5.5],["Jodhpur",26.24,73.02,5.5],["Udaipur",24.59,73.71,5.5],["Kota",25.21,75.86,5.5],["Haridwar",29.95,78.16,5.5],["Jabalpur",23.18,79.99,5.5],["Gwalior",26.22,78.18,5.5],["Vijayawada",16.51,80.65,5.5],["Tiruchirappalli",10.79,78.70,5.5],["Salem",11.66,78.15,5.5],["Warangal",17.97,79.59,5.5],["Hubballi",15.36,75.12,5.5],["Mangaluru",12.91,74.86,5.5],["Shimla",31.10,77.17,5.5],["Panaji (Goa)",15.49,73.83,5.5],["Dubai",25.2,55.27,4],["London",51.51,-0.13,0],["New York",40.71,-74.01,-5]];
+const SHORT_NAME={Surya:"Sun",Chandra:"Moon",Mangala:"Mars",Budha:"Merc",Guru:"Jup",Shukra:"Ven",Shani:"Sat",Rahu:"Rahu",Ketu:"Ketu"};
 const DASHA=[["Ketu",7],["Shukra",20],["Surya",6],["Chandra",10],["Mangala",7],["Rahu",18],["Guru",16],["Shani",19],["Budha",17]];
 const norm=x=>((x%360)+360)%360, rad=x=>x*Math.PI/180, deg=x=>x*180/Math.PI;
 function compute(date,time,city,unknown){
@@ -67,13 +68,18 @@ const byId=id=>RULES.find(r=>r.id===id);
 
 export default function Page(){
  const [name,setName]=useState("Aarav"),[date,setDate]=useState("1998-08-15"),[time,setTime]=useState("06:30"),
- [cityName,setCityName]=useState("Mumbai"),[unknown,setUnknown]=useState(false),[question,setQuestion]=useState("Marriage"),
+ [cityName,setCityName]=useState("Mumbai"),[placeQuery,setPlaceQuery]=useState("Mumbai"),[placeOpen,setPlaceOpen]=useState(false),[manualLat,setManualLat]=useState(""),[manualLon,setManualLon]=useState(""),[unknown,setUnknown]=useState(false),[question,setQuestion]=useState("Marriage"),
  [step,setStep]=useState(0),[menu,setMenu]=useState(false),[graha,setGraha]=useState("Chandra"),
  [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
  [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(12),
  [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState("");
- const city=CITIES.find(c=>c[0]===cityName)||CITIES[0];
- const chart=useMemo(()=>compute(date,time,city,unknown),[date,time,cityName,unknown]);
+ const exactCity=CITIES.find(c=>c[0].toLowerCase()===placeQuery.trim().toLowerCase());
+ const manualValid=manualLat!==""&&manualLon!==""&&isFinite(+manualLat)&&isFinite(+manualLon)&&Math.abs(+manualLat)<=90&&Math.abs(+manualLon)<=180;
+ const city=exactCity||(manualValid?[placeQuery.trim()||"Custom place",+manualLat,+manualLon,5.5]:CITIES.find(c=>c[0]===cityName)||CITIES[0]);
+ const placeName=city[0];
+ const suggestions=placeQuery.trim()?CITIES.filter(c=>c[0].toLowerCase().includes(placeQuery.trim().toLowerCase())).slice(0,8):CITIES.slice(0,8);
+ const pickPlace=c=>{setCityName(c[0]);setPlaceQuery(c[0]);setPlaceOpen(false)};
+ const chart=useMemo(()=>compute(date,time,city,unknown),[date,time,city[0],city[1],city[2],city[3],unknown]);
  useEffect(()=>{try{setDiary(JSON.parse(localStorage.getItem("nakshatra-diary")||"[]"))}catch(e){}
   let lenis=null,raf=null,destroyed=false;
   import("lenis").then(({default:Lenis})=>{if(destroyed)return;
@@ -115,7 +121,7 @@ export default function Page(){
   :exaltHit?`${lord.name} is exalted in ${SIGNS[lord.planet.sign]}, so the exaltation exception ${question==="Marriage"?"MAR-001":"CAR-001"} fires and overrides a difficult placement reading.`
   :`${lord.name} in ${SIGNS[lord.planet.sign]} (house ${lord.planet.house}) is neither in its own sign nor exalted, so no own-sign/exaltation exception applies${question==="Marriage"&&[6,8,12].includes(lord.planet.house)?"; house "+lord.planet.house+" is a difficult house, so MAR-002 is also shown":""}.`;
  const steps=chart?[
-  ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${cityName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. Demo uses astronomical approximations; production uses Swiss Ephemeris. AI never calculates.`],
+  ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${placeName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. Demo uses astronomical approximations; production uses Swiss Ephemeris. AI never calculates.`],
   ["Lagna & houses",`Lagna ${SIGNS[chart.lagna]} at ${chart.lagnaLon.toFixed(1)}°. For this ${question.toLowerCase()} question: ${houseLabel} is ${SIGNS[(chart.lagna+houseNo-1)%12]}, ruled by ${lord.name}, who sits in house ${lord.planet.house} (${SIGNS[lord.planet.sign]}).`],
   ["Chandra & Nakshatra",`Moon in ${SIGNS[chart.moon.sign]}, ${NAK[chart.moon.nak]} · pada ${chart.moon.pada}. Vimshottari starts with ${chart.dashaLord} dasha, ≈ ${chart.dashaBalance} of ${chart.dashaYears} years remaining at birth.`],
   ["Rules that fired",fired.map(r=>`${r.id}: IF ${r.iff} THEN ${r.then}`).join(" · ")||"No placement rule fired."],
@@ -128,7 +134,7 @@ export default function Page(){
  const pricePerQ=99,total=Math.min(questions*pricePerQ,cap);
  const gDetail=GRAHA.find(g=>g[0]===graha), gPos=chart?.planets.find(p=>p.name===graha);
  const cells=[[200,44],[112,44],[44,112],[44,200],[44,288],[112,356],[200,356],[288,356],[356,288],[356,200],[356,112],[288,44]];
- const saveDiary=()=>{if(!chart)return;const entry={id:Date.now(),name:name||"—",date,place:cityName,question,
+ const saveDiary=()=>{if(!chart)return;const entry={id:Date.now(),name:name||"—",date,place:placeName,question,
    summary:`Lagna ${SHORT[chart.lagna]} · Moon ${NAK[chart.moon.nak]} · ${fired.map(r=>r.id).join(", ")}`,when:new Date().toLocaleDateString("en-IN")};
    const next=[entry,...diary].slice(0,20);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next));setSaved("Saved to your prediction diary on this device.")};
  const delDiary=id=>{const next=diary.filter(d=>d.id!==id);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next))};
@@ -174,24 +180,38 @@ export default function Page(){
     <label style={{display:"flex",gap:10,alignItems:"center",textTransform:"none",letterSpacing:0,fontSize:14}}>
      <input type="checkbox" checked={unknown} onChange={e=>setUnknown(e.target.checked)} style={{width:"auto"}}/> I don't know my birth time</label>
     <label htmlFor="pl">Place of birth</label>
-    <select id="pl" value={cityName} onChange={e=>setCityName(e.target.value)}>{CITIES.map(c=><option key={c[0]}>{c[0]}</option>)}</select>
+    <div style={{position:"relative"}}>
+     <input id="pl" value={placeQuery} autoComplete="off" placeholder="Type city name — e.g. Mira Road"
+      onChange={e=>{setPlaceQuery(e.target.value);setPlaceOpen(true);const m=CITIES.find(c=>c[0].toLowerCase()===e.target.value.trim().toLowerCase());if(m)setCityName(m[0])}}
+      onFocus={()=>setPlaceOpen(true)} onBlur={()=>setTimeout(()=>setPlaceOpen(false),150)}/>
+     {placeOpen&&suggestions.length>0&&<div role="listbox" aria-label="City suggestions" style={{position:"absolute",left:0,right:0,top:"calc(100% + 6px)",zIndex:30,background:"#0d1138",border:"1px solid var(--line)",borderRadius:12,overflow:"hidden",boxShadow:"0 18px 38px rgba(0,0,0,.45)"}}>
+      {suggestions.map(c=><button key={c[0]} type="button" role="option" aria-selected={c[0]===placeName} onMouseDown={e=>{e.preventDefault();pickPlace(c)}}
+       style={{display:"flex",justifyContent:"space-between",width:"100%",textAlign:"left",background:c[0]===placeName?"rgba(201,163,92,.14)":"transparent",border:0,borderBottom:"1px solid var(--line)",color:"var(--cream)",padding:"11px 14px",font:"inherit",fontSize:14,cursor:"pointer"}}>
+       <span>{c[0]}</span><small style={{color:"var(--mut)"}}>{c[1].toFixed(2)}°, {c[2].toFixed(2)}°</small></button>)}
+     </div>}
+    </div>
+    {!exactCity&&placeQuery.trim()&&<><p className="note" style={{marginTop:8}}>No exact city match — pick a suggestion above, or enter coordinates manually (IST assumed):</p>
+     <div className="formrow"><div><label htmlFor="mlat">Latitude</label><input id="mlat" inputMode="decimal" placeholder="19.28" value={manualLat} onChange={e=>setManualLat(e.target.value)}/></div>
+     <div><label htmlFor="mlon">Longitude</label><input id="mlon" inputMode="decimal" placeholder="72.86" value={manualLon} onChange={e=>setManualLon(e.target.value)}/></div></div>
+     {manualValid&&<p className="note" style={{marginTop:8,color:"#e8c987"}}>Using manual coordinates for {placeQuery.trim()}.</p>}</>}
     <label>Question</label>
     <div className="seg" role="tablist" aria-label="Question">{["Marriage","Career"].map(q=><button key={q} role="tab" aria-selected={question===q} className={question===q?"on":""} onClick={()=>setQuestion(q)}>{q==="Marriage"?"♀ Marriage":"♄ Career"}</button>)}</div>
     {unknown&&<p className="note" style={{color:"#e8c987"}}>Time unknown: lagna and houses are unreliable, so treat house-based rules as provisional. We never guess silently.</p>}
     {chart&&<><svg className="kundli" viewBox="0 0 400 400" style={{marginTop:20}} role="img" aria-label={`North Indian kundli, lagna ${SIGNS[chart.lagna]}`}>
      <rect x="8" y="8" width="384" height="384" fill="none" stroke="#c9a35c" strokeWidth="1.4"/>
      <path d="M8 8 L392 392 M392 8 L8 392 M200 8 L392 200 L200 392 L8 200 Z" fill="none" stroke="rgba(239,234,226,.35)"/>
-     {cells.map(([x,y],i)=>{const sign=(chart.lagna+i)%12;const marks=chart.planets.filter(p=>p.sign===sign).map(p=>p.sym);
+     {cells.map(([x,y],i)=>{const sign=(chart.lagna+i)%12;const marks=chart.planets.filter(p=>p.sign===sign).map(p=>SHORT_NAME[p.name]||p.name);
       const focus=i===(question==="Marriage"?6:9);
       return <g key={i}>{(focus||i===0)&&<circle cx={x} cy={y+4} r="27" fill={focus?"rgba(201,163,92,.16)":"rgba(154,140,255,.13)"} stroke={focus?"rgba(232,201,135,.65)":"rgba(154,140,255,.45)"} strokeDasharray="3 4"/>}
       <text x={x} y={y-2} textAnchor="middle" fill={i===0||focus?"#e8c987":"#b9b4c9"} fontSize="13" fontFamily="var(--font-serif),serif">{sign+1}</text>
-      {marks.length>0&&<text x={x} y={y+17} textAnchor="middle" fill="#efeae2" fontSize={marks.length>3?12.5:15}>{marks.slice(0,4).join(" ")}</text>}
-      {marks.length>4&&<text x={x} y={y+31} textAnchor="middle" fill="#efeae2" fontSize="12.5">{marks.slice(4).join(" ")}</text>}</g>})}
+      {marks.length>0&&<text x={x} y={y+16} textAnchor="middle" fill="#efeae2" fontSize="11.5" fontWeight="600">{marks.slice(0,2).join(" · ")}</text>}
+      {marks.length>2&&<text x={x} y={y+30} textAnchor="middle" fill="#efeae2" fontSize="11.5" fontWeight="600">{marks.slice(2,4).join(" · ")}</text>}
+      {marks.length>4&&<text x={x} y={y+44} textAnchor="middle" fill="#efeae2" fontSize="11.5" fontWeight="600">{marks.slice(4).join(" · ")}</text>}</g>})}
      <text x="200" y="196" textAnchor="middle" fill="#e8c987" fontSize="15" fontFamily="var(--font-serif),serif">{name||"—"}</text>
      <text x="200" y="218" textAnchor="middle" fill="#b9b4c9" fontSize="11.5">{SIGNS[chart.lagna]}</text>
     </svg>
-    <div className="ptable"><div className="prow phead" aria-hidden="true"><span>Graha</span><span>Sign · degree</span><span>House</span><span>Nakshatra</span></div>{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
-      <span>{p.sym} {p.name}</span><span>{SHORT[p.sign]} {p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} · pada {p.pada}</span></button>)}</div>
+    <div className="ptable"><div className="prow phead" aria-hidden="true"><span>Planet</span><span>Sign</span><span>Degree</span><span>House</span><span>Nakshatra</span></div>{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
+      <span>{p.name}</span><span>{SHORT[p.sign]}</span><span>{p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} · pada {p.pada}</span></button>)}</div>
     <p className="note" style={{marginTop:14}}>Moon nakshatra {NAK[chart.moon.nak]} · pada {chart.moon.pada} → {chart.dashaLord} dasha, ≈{chart.dashaBalance} yrs balance at birth.</p></>}
    </div>
    <div className="reveal">
