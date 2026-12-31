@@ -33,7 +33,25 @@ function compute(date,time,city,unknown){
  const sunM=norm(357.529+0.98560028*n), sunL=norm(280.466+0.98564736*n+1.915*Math.sin(rad(sunM))+0.02*Math.sin(rad(2*sunM)));
  const moonL=norm(218.316+13.17639648*n+6.289*Math.sin(rad(134.963+13.06499295*n)));
  const mean=(l0,r)=>norm(l0+r*n);
- const trop={Surya:sunL,Chandra:moonL,Mangala:mean(355.433,0.52402068),Budha:mean(252.251,4.09233445),Guru:mean(34.396,0.08308529),Shukra:mean(181.98,1.60213034),Shani:mean(49.954,0.03337191),Rahu:mean(125.045,-0.05295381)};
+ // Geocentric longitudes from JPL approximate Keplerian elements (valid
+ // 1800-2050): solve each orbit heliocentrically, then subtract Earth's
+ // position. Mean longitude alone put Mercury/Venus opposite the Sun,
+ // which is astronomically impossible (max elongation 28°/47°).
+ const ELEMENTS={Budha:[.38709927,.20563593,7.00497902,252.25032350,77.45779628,48.33076593,.00000037,.00001906,-.00594749,149472.67411175,.16047689,-.12534081],
+  Shukra:[.72333566,.00677672,3.39467605,181.97909950,131.60246718,76.67984255,.00000390,-.00004107,-.00078890,58517.81538729,.00268329,-.27769418],
+  Earth:[1.00000261,.01671123,-.00001531,100.46457166,102.93768193,0,.00000562,-.00004392,-.01294668,35999.37244981,.32327364,0],
+  Mangala:[1.52371034,.09339410,1.84969142,-4.55343205,-23.94362959,49.55953891,.00001847,.00007882,-.00813131,19140.30268499,.44441088,-.29257343],
+  Guru:[5.20288700,.04838624,1.30439695,34.39644051,14.72847983,100.47390909,-.00011607,-.00013253,-.00183714,3034.74612775,.21252668,.20469106],
+  Shani:[9.53667594,.05386179,2.48599187,49.95424423,92.59887831,113.66242448,-.00125060,-.00050991,.00193609,1222.49362201,-.41897216,-.28867794]};
+ const helio=el=>{const a=el[0]+el[6]*T,e=el[1]+el[7]*T,I=rad(el[2]+el[8]*T),L=el[3]+el[9]*T,peri=el[4]+el[10]*T,node=rad(el[5]+el[11]*T);
+  const w=rad(peri-(el[5]+el[11]*T));let M=rad(norm(L-peri+180)-180),E=M+e*Math.sin(M);
+  for(let i=0;i<8;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));
+  const xp=a*(Math.cos(E)-e),yp=a*Math.sqrt(1-e*e)*Math.sin(E);
+  const cw=Math.cos(w),sw=Math.sin(w),cO=Math.cos(node),sO=Math.sin(node),cI=Math.cos(I),sI=Math.sin(I);
+  return[(cw*cO-sw*sO*cI)*xp+(-sw*cO-cw*sO*cI)*yp,(cw*sO+sw*cO*cI)*xp+(-sw*sO+cw*cO*cI)*yp,(sw*sI)*xp+(cw*sI)*yp]};
+ const earth=helio(ELEMENTS.Earth);
+ const geo=name=>{const h=helio(ELEMENTS[name]);return norm(deg(Math.atan2(h[1]-earth[1],h[0]-earth[0])))};
+ const trop={Surya:sunL,Chandra:moonL,Mangala:geo("Mangala"),Budha:geo("Budha"),Guru:geo("Guru"),Shukra:geo("Shukra"),Shani:geo("Shani"),Rahu:mean(125.045,-0.05295381)};
  trop.Ketu=norm(trop.Rahu+180);
  // Lagna from local sidereal time
  const gmst=norm(280.46061837+360.98564736629*n), lst=norm(gmst+city[2]), eps=23.439-0.00000036*n;
@@ -91,12 +109,17 @@ export default function Page(){
    if(question==="Marriage"&&lord.planet.house>=6&&[6,8,12].includes(lord.planet.house)&&!(OWN[lord.name]?.includes(lord.planet.sign)))out.push(byId("MAR-002"));
    return out.filter(Boolean)},[chart,question]);
  const lord=chart?lordOf(question==="Marriage"?7:10):null;
+ const houseNo=question==="Marriage"?7:10, houseLabel=question==="Marriage"?"7th house (partner)":"10th house (career)";
+ const ownHit=!!lord&&OWN[lord.name]?.includes(lord.planet.sign), exaltHit=!!lord&&EXALT[lord.name]===lord.planet.sign;
+ const exceptionText=!lord?"No lord to test.":ownHit?`${lord.name} is in its own sign ${SIGNS[lord.planet.sign]}, so the own-sign exception ${question==="Marriage"?"MAR-001":"CAR-001"} fires and overrides a difficult placement reading.`
+  :exaltHit?`${lord.name} is exalted in ${SIGNS[lord.planet.sign]}, so the exaltation exception ${question==="Marriage"?"MAR-001":"CAR-001"} fires and overrides a difficult placement reading.`
+  :`${lord.name} in ${SIGNS[lord.planet.sign]} (house ${lord.planet.house}) is neither in its own sign nor exalted, so no own-sign/exaltation exception applies${question==="Marriage"&&[6,8,12].includes(lord.planet.house)?"; house "+lord.planet.house+" is a difficult house, so MAR-002 is also shown":""}.`;
  const steps=chart?[
   ["Calculation",`Birth ${date} ${unknown?"(time unknown — noon used, lagna unreliable)":time} ${cityName} → UTC ${chart.utc.toISOString().slice(0,16).replace("T"," ")}. Sidereal longitudes, Lahiri ayanamsha ≈ ${chart.ayan.toFixed(2)}°. Demo uses astronomical approximations; production uses Swiss Ephemeris. AI never calculates.`],
-  ["Lagna & houses",`Lagna ${SIGNS[chart.lagna]} at ${chart.lagnaLon.toFixed(1)}°. 7th house (partner) ${SIGNS[(chart.lagna+6)%12]}, 10th (career) ${SIGNS[(chart.lagna+9)%12]}.`],
-  ["Chandra & Nakshatra",`Moon in ${SIGNS[chart.moon.sign]}, ${NAK[chart.moon.nak]} pada ${chart.moon.pada}. Vimshottari starts with ${chart.dashaLord} dasha, ≈ ${chart.dashaBalance} of ${chart.dashaYears} years remaining at birth.`],
-  ["Rules that fired",fired.map(r=>`${r.id}: IF ${r.iff}`).join(" · ")||"No placement rule fired."],
-  ["Exceptions checked",`Own-sign/exaltation exception tested before any difficult result (Phaladeepika 10.6). Books disagree → BPHS followed, and we say so. “Careful” rules are never shown alone or as certain.`],
+  ["Lagna & houses",`Lagna ${SIGNS[chart.lagna]} at ${chart.lagnaLon.toFixed(1)}°. For this ${question.toLowerCase()} question: ${houseLabel} is ${SIGNS[(chart.lagna+houseNo-1)%12]}, ruled by ${lord.name}, who sits in house ${lord.planet.house} (${SIGNS[lord.planet.sign]}).`],
+  ["Chandra & Nakshatra",`Moon in ${SIGNS[chart.moon.sign]}, ${NAK[chart.moon.nak]} · pada ${chart.moon.pada}. Vimshottari starts with ${chart.dashaLord} dasha, ≈ ${chart.dashaBalance} of ${chart.dashaYears} years remaining at birth.`],
+  ["Rules that fired",fired.map(r=>`${r.id}: IF ${r.iff} THEN ${r.then}`).join(" · ")||"No placement rule fired."],
+  ["Exceptions checked",`${exceptionText} Exception tested before any difficult result (Phaladeepika 10.6). Books disagree → BPHS followed, and we say so. “Careful” rules are never shown alone or as certain.`],
   ["Answer, with limits",fired.map(r=>`According to ${r.book} ${r.verse}: ${r.then}.`).join(" ")+" One rule is never a full prediction. Guidance, not certainty."],
  ]:[];
  const filtered=useMemo(()=>RULES.filter(r=>(area==="All"||r.area===area)&&(result==="All"||r.result===result)&&(useF==="All"||r.use===useF)&&(book==="All"||r.book===book)&&
@@ -168,14 +191,15 @@ export default function Page(){
      <text x="200" y="218" textAnchor="middle" fill="#b9b4c9" fontSize="11.5">{SIGNS[chart.lagna]}</text>
     </svg>
     <div className="ptable"><div className="prow phead" aria-hidden="true"><span>Graha</span><span>Sign · degree</span><span>House</span><span>Nakshatra</span></div>{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
-      <span>{p.sym} {p.name}</span><span>{SHORT[p.sign]} {p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} {p.pada}</span></button>)}</div>
-    <p className="note" style={{marginTop:14}}>Moon nakshatra {NAK[chart.moon.nak]} pada {chart.moon.pada} → {chart.dashaLord} dasha, ≈{chart.dashaBalance} yrs balance at birth.</p></>}
+      <span>{p.sym} {p.name}</span><span>{SHORT[p.sign]} {p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} · pada {p.pada}</span></button>)}</div>
+    <p className="note" style={{marginTop:14}}>Moon nakshatra {NAK[chart.moon.nak]} · pada {chart.moon.pada} → {chart.dashaLord} dasha, ≈{chart.dashaBalance} yrs balance at birth.</p></>}
    </div>
    <div className="reveal">
     {steps.map(([t,p],i)=><button key={t} className={"step"+(step===i?" on":"")} onClick={()=>setStep(i)} aria-expanded={step===i} style={{width:"100%",textAlign:"left",font:"inherit",color:"inherit"}}>
      <span className="n">{i+1}</span><span className="stepmain"><h4>{t}<span className="chev" aria-hidden="true">›</span></h4>{step===i&&<p className="stepbody">{p}</p>}</span></button>)}
     <div className="card answer" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
      {fired.map(r=><p key={r.id} style={{color:"var(--cream)",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"var(--gold2)",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use} · astrologer check pending</span></p>)}
+     {unknown&&<p className="note" style={{color:"#e8c987",marginBottom:10}}>Provisional answer: birth time unknown (noon used), so lagna and houses may shift — treat this house-based result as provisional, not final.</p>}
      <p className="note">Weighed with the full chart and current dasha in production. One rule ≠ full prediction.</p>
      <button className="btn" style={{marginTop:16}} onClick={saveDiary}>Save to prediction diary</button>
      {saved&&<p className="note" style={{marginTop:10,color:"#e8c987"}}>{saved}</p>}
@@ -212,7 +236,7 @@ export default function Page(){
   <div className="chips reveal">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[2]} {g[0]}</button>)}</div>
   {gDetail&&<div className="card reveal" style={{maxWidth:760}}><h3>{gDetail[2]} {gDetail[0]} · {gDetail[1]}</h3>
    <p>Signifies: {gDetail[3]}. Own sign: {gDetail[4]}. Exalted in: {gDetail[5]}.</p>
-   {gPos&&<p style={{marginTop:10,color:"var(--cream)"}}>In the chart above: {SIGNS[gPos.sign]} {gPos.degInSign.toFixed(1)}°, house {gPos.house}, {NAK[gPos.nak]} pada {gPos.pada}.</p>}
+   {gPos&&<p style={{marginTop:10,color:"var(--cream)"}}>In the chart above: {SIGNS[gPos.sign]} {gPos.degInSign.toFixed(1)}°, house {gPos.house}, {NAK[gPos.nak]} · pada {gPos.pada}.</p>}
    <p style={{marginTop:10}}>Every reading states where it sits, which nakshatra it occupies, and which rules it triggers — that is the explainability contract.</p></div>}
  </div></section>
 
