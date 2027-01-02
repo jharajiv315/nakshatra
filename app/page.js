@@ -72,9 +72,9 @@ export default function Page(){
  [cityName,setCityName]=useState("Mumbai"),[placeQuery,setPlaceQuery]=useState("Mumbai"),[placeOpen,setPlaceOpen]=useState(false),[manualLat,setManualLat]=useState(""),[manualLon,setManualLon]=useState(""),[unknown,setUnknown]=useState(false),[question,setQuestion]=useState("Marriage"),
  [step,setStep]=useState(0),[menu,setMenu]=useState(false),[graha,setGraha]=useState("Chandra"),
  [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
- [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(12),
+ [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(6),
  [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState(""),
- [intro,setIntro]=useState(0); const progressRef=useRef(null);
+ [intro,setIntro]=useState(0),[openSec,setOpenSec]=useState(""); const progressRef=useRef(null);
  const exactCity=CITIES.find(c=>c[0].toLowerCase()===placeQuery.trim().toLowerCase());
  const manualValid=manualLat!==""&&manualLon!==""&&isFinite(+manualLat)&&isFinite(+manualLon)&&Math.abs(+manualLat)<=90&&Math.abs(+manualLon)<=180;
  const city=exactCity||(manualValid?[placeQuery.trim()||"Custom place",+manualLat,+manualLon,5.5]:CITIES.find(c=>c[0]===cityName)||CITIES[0]);
@@ -105,11 +105,13 @@ export default function Page(){
   document.documentElement.classList.add("io-ready");
   const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}}),{threshold:.08,rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
-  return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
+  const jio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setGraha(en.target.dataset.graha)}),{rootMargin:"-42% 0px -42% 0px"});
+  document.querySelectorAll(".jstep").forEach(el=>jio.observe(el));
+  return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();jio.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
  // Intro: mounted only by JS (content is SSR-visible without it), draws the
  // kundli in hairlines for ~1.4s, lifts away, click skips. Reduced motion: never shown.
  useEffect(()=>{if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  setIntro(1);const t1=setTimeout(()=>setIntro(2),1450),t2=setTimeout(()=>setIntro(0),2150);
+  setIntro(1);const t1=setTimeout(()=>setIntro(2),2450),t2=setTimeout(()=>setIntro(0),3250);
   return()=>{clearTimeout(t1);clearTimeout(t2)}},[]);
  // Scroll progress hairline + hero sky parallax (subtle, rAF-throttled).
  useEffect(()=>{let raf=null;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
@@ -118,7 +120,7 @@ export default function Page(){
    document.documentElement.style.setProperty("--sy",String(Math.min(scrollY,900)))})};
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   return()=>{removeEventListener("scroll",onScroll);if(raf)cancelAnimationFrame(raf)}},[]);
- useEffect(()=>{setShownCount(12)},[area,result,useF,book,query]);
+ useEffect(()=>{setShownCount(6)},[area,result,useF,book,query]);
 
  const lordOf=house=>{const sign=(chart.lagna+house-1)%12;return{name:LORDS[sign],sign,planet:chart.planets.find(p=>p.name===LORDS[sign])}};
  const fired=useMemo(()=>{if(!chart)return[];
@@ -152,19 +154,23 @@ export default function Page(){
    summary:`Lagna ${SHORT[chart.lagna]} · Moon ${NAK[chart.moon.nak]} · ${fired.map(r=>r.id).join(", ")}`,when:new Date().toLocaleDateString("en-IN")};
    const next=[entry,...diary].slice(0,20);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next));setSaved("Saved to your prediction diary on this device.")};
  const delDiary=id=>{const next=diary.filter(d=>d.id!==id);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next))};
+ const toggleSec=k=>setOpenSec(openSec===k?"":k);
  const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
 
  return <>
  <div className="progressbar" aria-hidden="true"><i ref={progressRef}/></div>
- {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),650)}}>
+ {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),700)}}>
+  <div className="irays" aria-hidden="true"/><div className="ihalo" aria-hidden="true"/><div className="istars"><i className="istar" style={{left:"8%",top:"14%",animationDelay:"0.1s"}}/><i className="istar" style={{left:"18%",top:"72%",animationDelay:"0.5s"}}/><i className="istar" style={{left:"28%",top:"26%",animationDelay:"0.9s"}}/><i className="istar" style={{left:"38%",top:"84%",animationDelay:"0.3s"}}/><i className="istar" style={{left:"46%",top:"10%",animationDelay:"0.7s"}}/><i className="istar" style={{left:"58%",top:"88%",animationDelay:"0.2s"}}/><i className="istar" style={{left:"66%",top:"18%",animationDelay:"1.1s"}}/><i className="istar" style={{left:"76%",top:"76%",animationDelay:"0.6s"}}/><i className="istar" style={{left:"86%",top:"30%",animationDelay:"0.4s"}}/><i className="istar" style={{left:"92%",top:"62%",animationDelay:"0.8s"}}/><i className="istar" style={{left:"12%",top:"44%",animationDelay:"1.3s"}}/><i className="istar" style={{left:"88%",top:"88%",animationDelay:"0.15s"}}/><i className="istar" style={{left:"52%",top:"60%",animationDelay:"1.5s"}}/><i className="istar" style={{left:"70%",top:"46%",animationDelay:"0.95s"}}/><i className="istar" style={{left:"24%",top:"52%",animationDelay:"0.35s"}}/><i className="istar" style={{left:"96%",top:"12%",animationDelay:"0.55s"}}/></div>
+  <div className="iorbit io1"/><div className="iorbit io2"/>
+  <span className="iplanet ip-surya"/><span className="iplanet ip-guru"/><span className="iplanet ip-shani"><i/></span><span className="iplanet ip-chandra"/><span className="iplanet ip-mangala"/><span className="iplanet ip-shukra"/>
   <svg viewBox="0 0 200 200">
    <rect className="draw" pathLength="1" x="14" y="14" width="172" height="172"/>
    <path className="draw d2" pathLength="1" d="M14 14 L186 186 M186 14 L14 186"/>
    <path className="draw d3" pathLength="1" d="M100 14 L186 100 L100 186 L14 100 Z"/>
    <circle className="draw brass d4" pathLength="1" cx="100" cy="100" r="34"/>
-   <circle cx="100" cy="100" r="2.4" fill="#d9a441"/>
+   <circle className="icore" cx="100" cy="100" r="2.4" fill="#d9a441"/>
   </svg>
-  <p>Nakshatra</p><small>tap to skip</small>
+  <div className="ilotus" aria-hidden="true"><i/><i/><i/><i/><i/></div><p className="iname">Nakshatra</p><small className="iskip">tap to skip</small>
  </div>}
  <nav className="topnav"><div className="wrap navin"><a className="logo" href="#top">Nakshatra<b>.</b></a>
   <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
@@ -186,7 +192,7 @@ export default function Page(){
    </div>
    <figure className="skyframe rise" style={{animationDelay:".16s"}}>
     <Starfield/>
-    <figcaption className="skycaption"><span><b>The ecliptic</b> · zodiac ring</span><span>27 nakshatras · 12 signs</span></figcaption>
+    <figcaption className="skycaption"><span><b>The nine grahas</b> · live sky</span><span>27 nakshatras · 12 signs</span></figcaption>
    </figure>
   </div>
   <div className="herostats rise" style={{animationDelay:".4s"}}>
@@ -284,19 +290,29 @@ export default function Page(){
   <div className="grid g2">{filtered.slice(0,shownCount).map(r=><div key={r.id} className="rule">
    <span className="tag">{r.id} · {r.area} · {r.topic}</span><p><b>IF</b> {r.iff}</p><p style={{marginTop:8}}><b>THEN</b> {r.then}</p>
    <p className="src">{r.book} {r.verse} · {r.result} · Use: {r.use} · Check: {r.check}</p></div>)}</div>}
-  {shownCount<filtered.length&&<button className="btn ghost" style={{marginTop:26}} onClick={()=>setShownCount(shownCount+24)}>Show more rules ({filtered.length-shownCount} left)</button>}
+  {shownCount<filtered.length&&<button className="btn ghost" style={{marginTop:26}} onClick={()=>setShownCount(shownCount+18)}>Show more rules ({filtered.length-shownCount} left)</button>}
  </div></section>
 
  <section id="grahas" className="grahasec"><div className="wrap">
-  <p className="chapter reveal"><b>03</b> The nine grahas, in 3D</p>
+  <p className="chapter reveal"><b>03</b> The nine grahas — scroll through the sky</p>
   <h2 className="reveal">Nine movers.<br/><em>One sky, turning.</em></h2>
-  <p className="lede reveal">Seven you can see, two you cannot — Rahu and Ketu, where the Moon's path crosses the Sun's. Tap a graha, in the orbit or below, and see where it sits in your chart.</p>
-  <div className="orbitwrap reveal"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Tap a graha to select it</span><span>Rahu · Ketu — lunar nodes, not planets</span></div></div>
-  <div className="chips reveal">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[0]} · {g[1]}</button>)}</div>
-  {gDetail&&<div className="card grahacard reveal"><div><span className="tag">{gDetail[1]}</span><h3>{gDetail[0]}</h3>
-   <p>Signifies {gDetail[3].toLowerCase()}. Own sign: {gDetail[4]}. Exalted in: {gDetail[5]}.</p></div>
-   {gPos&&<div className="grahapos"><small>In your chart</small><b>{SIGNS[gPos.sign]}</b><span>{gPos.degInSign.toFixed(1)}° · house {gPos.house} · {NAK[gPos.nak]} · pada {gPos.pada}</span></div>}
-  </div>}
+  <p className="lede reveal">Keep scrolling — each graha arrives one by one, and the orbit follows. Seven you can see, two you cannot: Rahu and Ketu, where the Moon's path crosses the Sun's.</p>
+  <div className="journey">
+   <div className="jsticky">
+    <div className="orbitwrap"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Tap a graha to select it</span><span>{graha} · in your chart below</span></div></div>
+    <div className="chips">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[0]}</button>)}</div>
+   </div>
+   <div className="jsteps">
+    {GRAHA.map((g,i)=>{const pos=chart?.planets.find(x=>x.name===g[0]);return (
+     <article key={g[0]} data-graha={g[0]} className={"jstep"+(graha===g[0]?" on":"")}>
+      <span className="jnum">{String(i+1).padStart(2,"0")} / 09 · {g[1]}</span>
+      <h3>{g[0]}</h3>
+      <p>Signifies {g[3].toLowerCase()}. Own sign: {g[4]}. Exalted in: {g[5]}.</p>
+      {pos&&<div className="jpos"><small>In your chart</small><b>{SIGNS[pos.sign]}</b>
+       <span>{pos.degInSign.toFixed(1)}° · house {pos.house} · {NAK[pos.nak]} · pada {pos.pada}</span></div>}
+     </article>)})}
+   </div>
+  </div>
  </div></section>
 
  <section id="trust"><div className="wrap">
@@ -318,26 +334,28 @@ export default function Page(){
  </div></section>
 
  <section id="build"><div className="wrap">
-  <p className="chapter reveal"><b>05</b> How it's built</p><h2 className="reveal">Code calculates. <em>AI only explains.</em></h2>
-  <div className="buildlist">
+  <button className={"accord reveal"+(openSec==="build"?" on":"")} onClick={()=>toggleSec("build")} aria-expanded={openSec==="build"}>
+   <span><small>05 · How it's built</small><b>Code calculates. <em>AI only explains.</em></b></span><span className="achev" aria-hidden="true">›</span></button>
+  {openSec==="build"&&<div className="buildlist accordbody">
    {[["Ephemeris","Swiss Ephemeris, sidereal, Lahiri ayanamsha — precise planetary positions for every chart."],
      ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas and drishti."],
      ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
      ["Frontend","Next.js + React, SVG kundli, 3D graha orbit, smooth scroll — this page."],
      ["Safety","Spending caps set by you, consent and deletion controls, private by design."],
      ["Reasoning","Every answer shows its chain — graha, nakshatra, house, rule and verse."]].map(([t,p],i)=>
-   <div className="buildrow reveal" key={t}><h3><span>{String(i+1).padStart(2,"0")}</span>{t}</h3><p>{p}</p></div>)}
-  </div>
+   <div className="buildrow" key={t}><h3><span>{String(i+1).padStart(2,"0")}</span>{t}</h3><p>{p}</p></div>)}
+  </div>}
  </div></section>
 
  <section id="roadmap"><div className="wrap">
-  <p className="chapter reveal"><b>06</b> Roadmap</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
-  <div className="road reveal">
+  <button className={"accord reveal"+(openSec==="roadmap"?" on":"")} onClick={()=>toggleSec("roadmap")} aria-expanded={openSec==="roadmap"}>
+   <span><small>06 · Roadmap</small><b>Demo → proof → <em>MVP.</em></b></span><span className="achev" aria-hidden="true">›</span></button>
+  {openSec==="roadmap"&&<div className="road accordbody">
    {[["01","Demo","Explainable kundli, cited rules and prediction diary."],
      ["02","Proof","Precise ephemeris, verified charts and reviewed rules."],
      ["03","MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
      ["04","Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([n,t,p])=><div key={t}><h3><span>{n}</span>{t}</h3><p>{p}</p></div>)}
-  </div>
+  </div>}
   <div className="closing">
    <h2 className="reveal">Ask at 1 am. <em>See why</em> it answered.</h2>
    <a className="btn reveal" href="#demo" style={{marginTop:10}}>Try the demo</a>
