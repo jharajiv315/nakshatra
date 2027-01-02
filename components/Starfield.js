@@ -11,7 +11,7 @@ export default function Starfield(){
   const scene=new Scene();
   const cam=new PerspectiveCamera(60,1,.1,100); cam.position.z=14;
   const N=innerWidth<640?800:1400,pos=new Float32Array(N*3),col=new Float32Array(N*3);
-  const gold=new Color("#e8c987"),white=new Color("#f4ecd8"),violet=new Color("#9a8cff");
+  const gold=new Color("#f5c169"),white=new Color("#f3ead9"),violet=new Color("#35c4b5");
   for(let i=0;i<N;i++){const r=9+Math.random()*16,t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1);
    pos[i*3]=r*Math.sin(p)*Math.cos(t);pos[i*3+1]=r*Math.sin(p)*Math.sin(t)*.62;pos[i*3+2]=r*Math.cos(p)-6;
    const c=Math.random()<.22?gold:Math.random()<.18?violet:white;col[i*3]=c.r;col[i*3+1]=c.g;col[i*3+2]=c.b;}
@@ -21,9 +21,9 @@ export default function Starfield(){
   const stars=new Points(g,new PointsMaterial({size:.055,vertexColors:true,transparent:true,opacity:.95}));
   scene.add(stars);
   // zodiac ring
-  const ring=new Mesh(new TorusGeometry(5.4,.012,8,220),new MeshBasicMaterial({color:0xc9a35c,transparent:true,opacity:.55}));
+  const ring=new Mesh(new TorusGeometry(5.4,.012,8,220),new MeshBasicMaterial({color:0xe9a13b,transparent:true,opacity:.55}));
   ring.rotation.x=1.15; scene.add(ring);
-  const ring2=new Mesh(new TorusGeometry(6.3,.008,8,220),new MeshBasicMaterial({color:0x9a8cff,transparent:true,opacity:.3}));
+  const ring2=new Mesh(new TorusGeometry(6.3,.008,8,220),new MeshBasicMaterial({color:0xe5638c,transparent:true,opacity:.3}));
   ring2.rotation.x=1.35;ring2.rotation.y=.4; scene.add(ring2);
   let mx=0,my=0;
   const onMove=e=>{mx=(e.clientX/innerWidth-.5);my=(e.clientY/innerHeight-.5)};
