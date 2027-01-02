@@ -85,7 +85,7 @@ export default function Page(){
  useEffect(()=>{try{setDiary(JSON.parse(localStorage.getItem("nakshatra-diary")||"[]"))}catch(e){}
   let lenis=null,raf=null,destroyed=false;
   import("lenis").then(({default:Lenis})=>{if(destroyed)return;
-   lenis=new Lenis({duration:1.1,smoothWheel:true});
+   lenis=new Lenis({duration:1.35,smoothWheel:true,wheelMultiplier:.92,easing:t=>Math.min(1,1.001-Math.pow(2,-10*t))});
    const loop=t=>{lenis.raf(t);raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);});
   // Lenis owns the scroll position: a native #anchor jump is overridden on the
   // next Lenis frame, so "Try the demo" appeared to do nothing. Route every
@@ -105,13 +105,13 @@ export default function Page(){
   document.documentElement.classList.add("io-ready");
   const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}}),{threshold:.08,rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
-  const jio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setGraha(en.target.dataset.graha)}),{rootMargin:"-42% 0px -42% 0px"});
+  const jio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setGraha(en.target.dataset.graha)}),{rootMargin:"-46% 0px -46% 0px"});
   document.querySelectorAll(".jstep").forEach(el=>jio.observe(el));
   return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();jio.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
  // Intro: mounted only by JS (content is SSR-visible without it), draws the
  // kundli in hairlines for ~1.4s, lifts away, click skips. Reduced motion: never shown.
  useEffect(()=>{if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  setIntro(1);const t1=setTimeout(()=>setIntro(2),2450),t2=setTimeout(()=>setIntro(0),3250);
+  setIntro(1);const t1=setTimeout(()=>setIntro(2),3000),t2=setTimeout(()=>setIntro(0),3950);
   return()=>{clearTimeout(t1);clearTimeout(t2)}},[]);
  // Scroll progress hairline + hero sky parallax (subtle, rAF-throttled).
  useEffect(()=>{let raf=null;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
@@ -159,7 +159,7 @@ export default function Page(){
 
  return <>
  <div className="progressbar" aria-hidden="true"><i ref={progressRef}/></div>
- {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),700)}}>
+ {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),900)}}>
   <div className="irays" aria-hidden="true"/><div className="ihalo" aria-hidden="true"/><div className="istars"><i className="istar" style={{left:"8%",top:"14%",animationDelay:"0.1s"}}/><i className="istar" style={{left:"18%",top:"72%",animationDelay:"0.5s"}}/><i className="istar" style={{left:"28%",top:"26%",animationDelay:"0.9s"}}/><i className="istar" style={{left:"38%",top:"84%",animationDelay:"0.3s"}}/><i className="istar" style={{left:"46%",top:"10%",animationDelay:"0.7s"}}/><i className="istar" style={{left:"58%",top:"88%",animationDelay:"0.2s"}}/><i className="istar" style={{left:"66%",top:"18%",animationDelay:"1.1s"}}/><i className="istar" style={{left:"76%",top:"76%",animationDelay:"0.6s"}}/><i className="istar" style={{left:"86%",top:"30%",animationDelay:"0.4s"}}/><i className="istar" style={{left:"92%",top:"62%",animationDelay:"0.8s"}}/><i className="istar" style={{left:"12%",top:"44%",animationDelay:"1.3s"}}/><i className="istar" style={{left:"88%",top:"88%",animationDelay:"0.15s"}}/><i className="istar" style={{left:"52%",top:"60%",animationDelay:"1.5s"}}/><i className="istar" style={{left:"70%",top:"46%",animationDelay:"0.95s"}}/><i className="istar" style={{left:"24%",top:"52%",animationDelay:"0.35s"}}/><i className="istar" style={{left:"96%",top:"12%",animationDelay:"0.55s"}}/></div>
   <div className="iorbit io1"/><div className="iorbit io2"/>
   <span className="iplanet ip-surya"/><span className="iplanet ip-guru"/><span className="iplanet ip-shani"><i/></span><span className="iplanet ip-chandra"/><span className="iplanet ip-mangala"/><span className="iplanet ip-shukra"/>
@@ -299,7 +299,7 @@ export default function Page(){
   <p className="lede reveal">Keep scrolling — each graha arrives one by one, and the orbit follows. Seven you can see, two you cannot: Rahu and Ketu, where the Moon's path crosses the Sun's.</p>
   <div className="journey">
    <div className="jsticky">
-    <div className="orbitwrap"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Tap a graha to select it</span><span>{graha} · in your chart below</span></div></div>
+    <div className="orbitwrap"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Scroll — each graha arrives in turn</span><span>{graha} · tap to select</span></div></div>
     <div className="chips">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[0]}</button>)}</div>
    </div>
    <div className="jsteps">

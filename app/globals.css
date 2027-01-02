@@ -404,3 +404,71 @@ body{background:#f6efe1;color:#221c14}
 .ilotus i:nth-child(4){--pr:-64deg}.ilotus i:nth-child(5){--pr:64deg}
 @keyframes petal{0%{opacity:0;transform:translateX(-50%) rotate(0deg) scale(.35)}
  100%{opacity:.92;transform:translateX(-50%) rotate(var(--pr)) scale(1)}}
+
+/* ==== Smooth intro + blended landing + AstroSky-grade planet scroll ==== */
+/* Intro: one continuous eased timeline, transform/opacity only (no repaint
+   jank), exits by dissolving + slight scale so it melts into the hero. */
+.intro{transition:opacity .9s cubic-bezier(.4,0,.2,1),transform .9s cubic-bezier(.4,0,.2,1),filter .9s cubic-bezier(.4,0,.2,1);will-change:opacity,transform;contain:layout paint}
+.intro.lift{transform:scale(1.04);opacity:0;filter:blur(10px);pointer-events:none}
+.irays{animation-duration:3.1s;will-change:transform,opacity}
+.ihalo{animation-duration:3.1s;will-change:transform,opacity}
+.iorbit{animation-duration:3s}
+.iplanet{animation-duration:3s}
+.intro svg{animation-duration:3s}
+.intro .draw{animation-duration:1.9s;animation-delay:.45s}
+.intro .d2{animation-delay:.72s}.intro .d3{animation-delay:.98s}.intro .d4{animation-delay:1.24s}
+.iname{animation-duration:1.4s;animation-delay:1.5s}
+.ilotus i{animation-delay:1.35s;animation-duration:1.7s}
+.iskip{animation-delay:2.15s}
+
+/* Landing blend: hero is one continuous scene — no boxed frame, sky melts
+   into the paper, hero bottom dissolves into the demo chapter. */
+.hero{padding:118px 0 0;min-height:100svh;display:flex;align-items:center;
+ background:
+  radial-gradient(720px 460px at 92% 8%,rgba(217,164,65,.4),transparent 66%),
+  radial-gradient(640px 520px at -10% 22%,rgba(20,102,96,.2),transparent 68%),
+  radial-gradient(560px 420px at 55% 118%,rgba(180,90,50,.2),transparent 70%),
+  linear-gradient(180deg,#f8f1e0 0%,#f6efe1 58%,#f3ead8 100%)}
+.hero .wrap{width:100%}
+.skyframe{border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible;
+ aspect-ratio:4/4.3;min-height:480px;
+ -webkit-mask-image:radial-gradient(118% 102% at 50% 46%,#000 58%,transparent 98%);
+ mask-image:radial-gradient(118% 102% at 50% 46%,#000 58%,transparent 98%)}
+.skycaption{left:50%;right:auto;bottom:4%;transform:translateX(-50%);white-space:nowrap;
+ border:1px solid rgba(34,28,20,.14);border-radius:999px;background:rgba(253,251,247,.78);
+ backdrop-filter:blur(10px);color:#6d6353;padding:9px 18px;gap:22px}
+.skycaption b{color:#221c14}
+.herostats{margin-top:44px;padding-bottom:34px}
+.hero h1{font-size:clamp(48px,6.2vw,84px);line-height:1.01}
+.hero .lede{font-size:17.5px}
+/* chapter bridges: colour flows instead of hard cuts */
+.lightdemo{background:linear-gradient(180deg,#f3ead8 0%,#f7f4ee 12%,#f7f4ee 88%,#f8f2e4 100%)}
+#rules{background:radial-gradient(700px 420px at 100% 0%,rgba(20,102,96,.14),transparent 68%),linear-gradient(180deg,#f8f2e4 0%,#f6efe1 78%,#e9e0cb 100%)}
+.grahasec{background:linear-gradient(180deg,#e9e0cb 0%,#3a332a 7%,#14161f 15%,#07080d 24%,#07080d 100%)}
+.grahasec .chapter{border-top-color:rgba(238,240,245,.14)}
+#trust{background:radial-gradient(680px 420px at 0% 0%,rgba(217,164,65,.1),transparent 68%),linear-gradient(180deg,#07080d,#0b0d14 30%)}
+footer{background:linear-gradient(180deg,#0d1017,#05060a)}
+
+/* Planet journey stage: tall sticky sky, text steps glide past it. */
+.journey{grid-template-columns:1.25fr .75fr;margin-top:10px}
+.jsticky{top:60px;height:calc(100svh - 60px);display:flex;flex-direction:column;justify-content:center}
+.jsticky .orbitwrap{flex:1;border:0;border-radius:0;background:transparent;overflow:visible;
+ -webkit-mask-image:radial-gradient(120% 104% at 50% 48%,#000 62%,transparent 99%);
+ mask-image:radial-gradient(120% 104% at 50% 48%,#000 62%,transparent 99%)}
+.jsticky .orbitwrap canvas{height:100%!important}
+.jsticky .orbitfallback{height:100%}
+.orbitcaption{border:0;justify-content:center;gap:26px;padding:10px 0 0}
+.jsticky .chips{justify-content:center;margin:12px 0 4px}
+.jstep{min-height:92svh;opacity:.16;transform:translateY(26px);
+ transition:opacity .65s var(--ease),transform .65s var(--ease)}
+.jstep.on{opacity:1;transform:none}
+.jstep h3{font-size:clamp(52px,5.6vw,78px)}
+@media(max-width:900px){
+ .hero{min-height:auto;padding-top:104px}
+ .skyframe{min-height:340px;aspect-ratio:16/11}
+ .journey{grid-template-columns:1fr}
+ .jsticky{top:52px;height:56svh;z-index:5;background:transparent;padding:0}
+ .jstep{min-height:64svh;justify-content:flex-start;padding-top:8vh}
+ .skycaption{font-size:10.5px;gap:14px;max-width:94vw;overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){.jstep{opacity:1;transform:none}.intro{display:none}}
