@@ -141,7 +141,7 @@ export default function Page(){
  const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
 
  return <>
- <nav><div className="wrap navin"><a className="logo" href="#top">Melooha<b>.</b></a>
+ <nav className="topnav"><div className="wrap navin"><a className="logo" href="#top">Melooha<b>.</b></a>
   <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
   <div style={{display:"flex",gap:10,alignItems:"center"}}>
    <a className="btn navcta" href="#demo" style={{padding:"10px 20px"}}>Try the demo</a>
