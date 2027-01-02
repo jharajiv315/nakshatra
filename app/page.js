@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import dynamic from "next/dynamic";
 // Three.js is decorative: load it after first paint, never in First Load JS.
-const Starfield=dynamic(()=>import("../components/Starfield"),{ssr:false,loading:()=><div className="starfield starfallback" aria-hidden="true"/>});
+const Starfield=dynamic(()=>import("../components/Starfield"),{ssr:false,loading:()=><div className="skyfallback" aria-hidden="true"/>});
 const GrahaOrbit=dynamic(()=>import("../components/GrahaOrbit"),{ssr:false,loading:()=><div className="orbitfallback" aria-hidden="true"/>});
 import RULES from "./rules.json";
 
@@ -12,6 +12,7 @@ const NAK=["Ashwini","Bharani","Krittika","Rohini","Mrigashira","Ardra","Punarva
 const LORDS=["Mangala","Shukra","Budha","Chandra","Surya","Budha","Shukra","Mangala","Guru","Shani","Shani","Guru"];
 const OWN={Surya:[4],Chandra:[3],Mangala:[0,7],Budha:[2,5],Guru:[8,11],Shukra:[1,6],Shani:[9,10],Rahu:[],Ketu:[]};
 const EXALT={Surya:0,Chandra:1,Mangala:9,Budha:5,Guru:3,Shukra:11,Shani:6};
+const GRAHA_COLOUR={Surya:"#e8a33d",Chandra:"#c9cdd6",Mangala:"#d97a4a",Budha:"#3fae9c",Guru:"#e3b959",Shukra:"#ecd9b8",Shani:"#93a3b8",Rahu:"#a89f92",Ketu:"#a89f92"};
 const GRAHA=[
  ["Surya","Sun","☉","Soul, authority, father","Leo","Aries"],
  ["Chandra","Moon","☽","Mind, mother, emotion","Cancer","Taurus"],
@@ -74,7 +75,7 @@ export default function Page(){
  [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
  [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(6),
  [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState(""),
- [intro,setIntro]=useState(0),[openSec,setOpenSec]=useState(""); const progressRef=useRef(null);
+ [intro,setIntro]=useState(0),[openSec,setOpenSec]=useState(""),[now,setNow]=useState(null); const progressRef=useRef(null);
  const exactCity=CITIES.find(c=>c[0].toLowerCase()===placeQuery.trim().toLowerCase());
  const manualValid=manualLat!==""&&manualLon!==""&&isFinite(+manualLat)&&isFinite(+manualLon)&&Math.abs(+manualLat)<=90&&Math.abs(+manualLon)<=180;
  const city=exactCity||(manualValid?[placeQuery.trim()||"Custom place",+manualLat,+manualLon,5.5]:CITIES.find(c=>c[0]===cityName)||CITIES[0]);
@@ -108,11 +109,17 @@ export default function Page(){
   const jio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setGraha(en.target.dataset.graha)}),{rootMargin:"-46% 0px -46% 0px"});
   document.querySelectorAll(".jstep").forEach(el=>jio.observe(el));
   return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();jio.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
- // Intro: mounted only by JS (content is SSR-visible without it), draws the
- // kundli in hairlines for ~1.4s, lifts away, click skips. Reduced motion: never shown.
- useEffect(()=>{if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  setIntro(1);const t1=setTimeout(()=>setIntro(2),3000),t2=setTimeout(()=>setIntro(0),3950);
-  return()=>{clearTimeout(t1);clearTimeout(t2)}},[]);
+ // Intro: deity silhouette + planets settle, dissolves into the hero in
+ // under 2.2s, once per session, tap or any key skips. Reduced motion: never.
+ useEffect(()=>{setNow(new Date());const tick=setInterval(()=>setNow(new Date()),30000);
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return()=>clearInterval(tick);
+  try{if(sessionStorage.getItem("nakshatra-intro"))return()=>clearInterval(tick);
+   sessionStorage.setItem("nakshatra-intro","1")}catch(e){}
+  setIntro(1);
+  const skip=()=>{setIntro(2);setTimeout(()=>setIntro(0),560)};
+  const t1=setTimeout(skip,1500);
+  addEventListener("keydown",skip,{once:true});
+  return()=>{clearTimeout(t1);removeEventListener("keydown",skip);clearInterval(tick)}},[]);
  // Scroll progress hairline + hero sky parallax (subtle, rAF-throttled).
  useEffect(()=>{let raf=null;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
    const max=document.documentElement.scrollHeight-innerHeight;
@@ -155,22 +162,23 @@ export default function Page(){
    const next=[entry,...diary].slice(0,20);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next));setSaved("Saved to your prediction diary on this device.")};
  const delDiary=id=>{const next=diary.filter(d=>d.id!==id);setDiary(next);localStorage.setItem("nakshatra-diary",JSON.stringify(next))};
  const toggleSec=k=>setOpenSec(openSec===k?"":k);
- const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
+ const nav=[["#kundli","What a kundli is"],["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"]];
 
  return <>
  <div className="progressbar" aria-hidden="true"><i ref={progressRef}/></div>
- {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),900)}}>
-  <div className="irays" aria-hidden="true"/><div className="ihalo" aria-hidden="true"/><div className="istars"><i className="istar" style={{left:"8%",top:"14%",animationDelay:"0.1s"}}/><i className="istar" style={{left:"18%",top:"72%",animationDelay:"0.5s"}}/><i className="istar" style={{left:"28%",top:"26%",animationDelay:"0.9s"}}/><i className="istar" style={{left:"38%",top:"84%",animationDelay:"0.3s"}}/><i className="istar" style={{left:"46%",top:"10%",animationDelay:"0.7s"}}/><i className="istar" style={{left:"58%",top:"88%",animationDelay:"0.2s"}}/><i className="istar" style={{left:"66%",top:"18%",animationDelay:"1.1s"}}/><i className="istar" style={{left:"76%",top:"76%",animationDelay:"0.6s"}}/><i className="istar" style={{left:"86%",top:"30%",animationDelay:"0.4s"}}/><i className="istar" style={{left:"92%",top:"62%",animationDelay:"0.8s"}}/><i className="istar" style={{left:"12%",top:"44%",animationDelay:"1.3s"}}/><i className="istar" style={{left:"88%",top:"88%",animationDelay:"0.15s"}}/><i className="istar" style={{left:"52%",top:"60%",animationDelay:"1.5s"}}/><i className="istar" style={{left:"70%",top:"46%",animationDelay:"0.95s"}}/><i className="istar" style={{left:"24%",top:"52%",animationDelay:"0.35s"}}/><i className="istar" style={{left:"96%",top:"12%",animationDelay:"0.55s"}}/></div>
-  <div className="iorbit io1"/><div className="iorbit io2"/>
-  <span className="iplanet ip-surya"/><span className="iplanet ip-guru"/><span className="iplanet ip-shani"><i/></span><span className="iplanet ip-chandra"/><span className="iplanet ip-mangala"/><span className="iplanet ip-shukra"/>
-  <svg viewBox="0 0 200 200">
-   <rect className="draw" pathLength="1" x="14" y="14" width="172" height="172"/>
-   <path className="draw d2" pathLength="1" d="M14 14 L186 186 M186 14 L14 186"/>
-   <path className="draw d3" pathLength="1" d="M100 14 L186 100 L100 186 L14 100 Z"/>
-   <circle className="draw brass d4" pathLength="1" cx="100" cy="100" r="34"/>
-   <circle className="icore" cx="100" cy="100" r="2.4" fill="#d9a441"/>
+ {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),560)}}>
+  <div className="irays"/><div className="ihalo"/><div className="iorbitring"/>
+  <span className="iplanet ip-guru"/><span className="iplanet ip-shani"><i/></span><span className="iplanet ip-chandra"/><span className="iplanet ip-mangala"/><span className="iplanet ip-shukra"/><span className="iplanet ip-budha"/>
+  <svg className="ideity" viewBox="0 0 200 210" role="img" aria-label="Surya, the Sun">
+   <circle className="draw" pathLength="1" cx="100" cy="72" r="58"/>
+   <circle className="draw d2" pathLength="1" cx="100" cy="72" r="47"/>
+   <path className="sil" d="M100 30 L108 52 L124 40 L118 62 Q128 74 122 90 Q116 104 100 104 Q84 104 78 90 Q72 74 82 62 L76 40 L92 52 Z"/>
+   <circle className="sil" cx="100" cy="80" r="17"/>
+   <path className="sil" d="M100 98 Q76 108 66 132 L58 158 L142 158 L134 132 Q124 108 100 98 Z"/>
+   <path className="draw d3" pathLength="1" d="M52 158 Q100 176 148 158 M66 172 Q100 186 134 172 M82 186 Q100 194 118 186"/>
+   <path className="draw d3" pathLength="1" d="M100 158 L100 196 M76 164 L70 188 M124 164 L130 188"/>
   </svg>
-  <div className="ilotus" aria-hidden="true"><i/><i/><i/><i/><i/></div><p className="iname">Nakshatra</p><small className="iskip">tap to skip</small>
+  <p className="iname">Nakshatra</p><small className="iskip">tap to skip</small>
  </div>}
  <nav className="topnav"><div className="wrap navin"><a className="logo" href="#top">Nakshatra<b>.</b></a>
   <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
@@ -181,31 +189,39 @@ export default function Page(){
   {menu&&<div className="mobilemenu">{nav.map(([h,t])=><a key={h} href={h} onClick={()=>setMenu(false)}>{t}</a>)}</div>}
  </nav>
 
- <header className="hero" id="top"><div className="wrap">
-  <div className="herogrid">
+ <header className="hero" id="top">
+  <div className="blobs" aria-hidden="true"><i className="b1"/><i className="b2"/><i className="b3"/></div>
+  <div className="wrap"><div className="herogrid">
    <div>
-    <p className="herokicker rise">Nakshatra — <b>Vedic astrology, explained</b></p>
-    <h1 className="rise" style={{animationDelay:".08s"}}>The sky at your first breath, <em>with its working shown.</em></h1>
-    <p className="lede rise" style={{animationDelay:".18s"}}>Your kundli is a map of that exact minute — the sky, folded flat. Nakshatra computes it, then traces every answer: graha, nakshatra, house, rule, verse. You can check the reasoning, not just believe it.</p>
+    <p className="herokicker rise">Nakshatra — Vedic astrology, explained</p>
+    <h1 className="rise" style={{animationDelay:".08s"}}>Your birth sky, read <em>out loud.</em></h1>
+    <p className="lede rise" style={{animationDelay:".18s"}}>A kundli is the sky at the minute you were born, drawn as a chart. Nakshatra computes yours, then shows its working for every answer — graha, nakshatra, house, rule, verse — so you can check the reasoning instead of just believing it.</p>
     <div className="cta rise" style={{animationDelay:".28s"}}>
      <a className="btn" href="#demo">Make my kundli</a><a className="btn ghost" href="#grahas">Meet the nine grahas</a></div>
+    <p className="liveline rise" style={{animationDelay:".38s"}}><i aria-hidden="true"/><span><b>The nine grahas, right now</b>{now?` · ${now.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})}`:""} · 27 nakshatras, 12 signs</span></p>
    </div>
-   <figure className="skyframe rise" style={{animationDelay:".16s"}}>
+   <figure className="skyframe rise" style={{animationDelay:".16s"}} aria-label="The nine grahas in the sky">
     <Starfield/>
-    <figcaption className="skycaption"><span><b>The nine grahas</b> · live sky</span><span>27 nakshatras · 12 signs</span></figcaption>
    </figure>
-  </div>
-  <div className="herostats rise" style={{animationDelay:".4s"}}>
-   <div><b>9</b><span>grahas, computed live from your birth details</span></div>
-   <div><b>27</b><span>nakshatras, pada by pada</span></div>
-   <div><b>110</b><span>classical rules, each cited to its verse</span></div>
-   <div><b>₹0</b><span>surprise bills — price first, cap set by you</span></div>
-  </div>
- </div></header>
+  </div></div>
+ </header>
 
- <section id="demo" className="lightdemo"><div className="wrap">
-  <p className="chapter reveal"><b>01</b> Explainable kundli — working demo</p>
-  <h2 className="reveal">Your chart. <em>Every step shown.</em></h2>
+ <section id="kundli" className="beats"><div className="wrap">
+  <p className="kicker reveal">What a kundli is</p>
+  <h2 className="reveal">Three things to know. <em>That is all.</em></h2>
+  <div className="beatgrid">
+   <div className="beat marigold reveal"><small>One</small><h3>The sky at your first minute</h3>
+    <p>Your birth date, time and place fix exactly where every graha stood. That snapshot is your kundli — nothing is guessed, it is computed.</p></div>
+   <div className="beat teal reveal"><small>Two</small><h3>Nine grahas, twelve signs</h3>
+    <p>Seven grahas you can see, plus Rahu and Ketu where the Moon's path crosses the Sun's. Each sits in one of twelve signs and one of 27 nakshatras.</p></div>
+   <div className="beat terra reveal"><small>Three</small><h3>Rules you can read</h3>
+    <p>Classical books state their rules plainly — if this lord sits here, then this. We quote the verse behind every answer, exceptions checked first.</p></div>
+  </div>
+ </div></section>
+
+ <section id="demo" className="lightdemo"><div className="blobs" aria-hidden="true"><i className="b1"/><i className="b3"/></div><div className="wrap">
+  <p className="kicker reveal">Your kundli</p>
+  <h2 className="reveal">Make your chart, <em>step by step.</em></h2>
   <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs. Change any input — chart, rules and answer update instantly.</p>
   {chart&&<div className="summary reveal" aria-label="Chart summary">
    <div><small>Lagna</small><b>{SIGNS[chart.lagna]}</b></div>
@@ -269,14 +285,14 @@ export default function Page(){
     {diary.length>0&&<div className="card" style={{marginTop:16}}><span className="tag">Prediction diary · this device</span>
      {diary.map(d=><div key={d.id} className="diaryrow"><span><b>{d.name}</b> · {d.question} · {d.when}<br/><small>{d.summary}</small></span>
       <button className="chip" onClick={()=>delDiary(d.id)} aria-label="Delete diary entry">Delete</button></div>)}
-     <p className="note" style={{marginTop:10}}>Diary + consistency check is a gap existing astrology apps do not fill — your past answers stay visible, so the AI cannot quietly contradict itself.</p></div>}
+     <p className="note" style={{marginTop:10}}>Your past answers stay visible here, so a new reading can be checked against them.</p></div>}
    </div>
   </div>
  </div></section>
 
- <section id="rules"><div className="wrap">
-  <p className="chapter reveal"><b>02</b> Rule engine</p>
-  <h2 className="reveal">All 110 rules. <em>Search them.</em></h2>
+ <section id="rules"><div className="blobs" aria-hidden="true"><i className="b2"/><i className="b1"/></div><div className="wrap">
+  <p className="kicker reveal">The rule book</p>
+  <h2 className="reveal">Every rule we use, <em>open to search.</em></h2>
   <p className="lede reveal">52 marriage + 58 career rules, from six classical books — every answer cited to its verse.</p>
   <div className="filters reveal">
    <input aria-label="Search rules" placeholder="Search: 7th lord, Venus, wealth, MAR-001…" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -294,8 +310,8 @@ export default function Page(){
  </div></section>
 
  <section id="grahas" className="grahasec"><div className="wrap">
-  <p className="chapter reveal"><b>03</b> The nine grahas — scroll through the sky</p>
-  <h2 className="reveal">Nine movers.<br/><em>One sky, turning.</em></h2>
+  <p className="kicker reveal">The nine grahas</p>
+  <h2 className="reveal">Scroll, and they arrive <em>one by one.</em></h2>
   <p className="lede reveal">Keep scrolling — each graha arrives one by one, and the orbit follows. Seven you can see, two you cannot: Rahu and Ketu, where the Moon's path crosses the Sun's.</p>
   <div className="journey">
    <div className="jsticky">
@@ -304,7 +320,7 @@ export default function Page(){
    </div>
    <div className="jsteps">
     {GRAHA.map((g,i)=>{const pos=chart?.planets.find(x=>x.name===g[0]);return (
-     <article key={g[0]} data-graha={g[0]} className={"jstep"+(graha===g[0]?" on":"")}>
+     <article key={g[0]} data-graha={g[0]} style={{"--g":GRAHA_COLOUR[g[0]]}} className={"jstep"+(graha===g[0]?" on":"")}>
       <span className="jnum">{String(i+1).padStart(2,"0")} / 09 · {g[1]}</span>
       <h3>{g[0]}</h3>
       <p>Signifies {g[3].toLowerCase()}. Own sign: {g[4]}. Exalted in: {g[5]}.</p>
@@ -316,51 +332,32 @@ export default function Page(){
  </div></section>
 
  <section id="trust"><div className="wrap">
-  <p className="chapter reveal"><b>04</b> Trust, as a feature</p>
-  <h2 className="reveal">Price first. <em>Cap set by you.</em></h2>
+  <p className="kicker reveal">Trust</p>
+  <h2 className="reveal">The price comes first, <em>never last.</em></h2>
   <div className="trustgrid">
-   <div className="reveal"><table><tbody>
-    {[["Bill grows per minute","Full price first + your cap"],["AI contradicts itself","Checked against saved diary"],["Refund pages disagree","One plain refund rule"],["“Most accurate” claims","Guidance, never guaranteed"],["No source for a claim","Graha → rule → verse, always"]].map(([a,b])=><tr key={a}><td>{a}</td><td><b>{b}</b></td></tr>)}
-   </tbody></table></div>
-   <div className="card pricecard reveal"><h3>Try the price cap</h3>
-    <label>Questions: <span className="pricetotal">{questions} × ₹{pricePerQ}</span></label>
-    <input type="range" min="1" max="20" value={questions} onChange={e=>setQuestions(+e.target.value)} aria-label="Number of questions"/>
-    <label>Your monthly cap: <span className="pricetotal">₹{cap}</span></label>
-    <input type="range" min="99" max="2000" step="1" value={cap} onChange={e=>setCap(+e.target.value)} aria-label="Monthly spending cap"/>
-    <p style={{marginTop:16,fontSize:16}}>You pay <b className="pricetotal">₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
-    <p style={{marginTop:8}}>Price first, cap set by you — never a surprise bill.</p>
+   <div className="trustlines reveal">
+    {[["Bills that grow by the minute","Full price shown first, with a cap you set"],["Answers that contradict themselves","Checked against your saved diary"],["Refund pages that disagree","One plain refund rule"],["“Most accurate” claims","Guidance with its limits stated"],["Claims with no source","Graha, rule and verse, every time"]].map(([a,b])=><div key={a}><span>{a}</span><b>{b}</b></div>)}
+   </div>
+   <div className="reveal">
+    <button className={"accord"+(openSec==="price"?" on":"")} onClick={()=>toggleSec("price")} aria-expanded={openSec==="price"}>
+     <span><small>Try it</small><b>Set your own <em>price cap</em></b></span><span className="achev" aria-hidden="true">›</span></button>
+    {openSec==="price"&&<div className="card pricecard accordbody" style={{marginTop:16}}>
+     <label>Questions: <span className="pricetotal">{questions} × ₹{pricePerQ}</span></label>
+     <input type="range" min="1" max="20" value={questions} onChange={e=>setQuestions(+e.target.value)} aria-label="Number of questions"/>
+     <label>Your monthly cap: <span className="pricetotal">₹{cap}</span></label>
+     <input type="range" min="99" max="2000" step="1" value={cap} onChange={e=>setCap(+e.target.value)} aria-label="Monthly spending cap"/>
+     <p style={{marginTop:16,fontSize:16}}>You pay <b className="pricetotal">₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
+    </div>}
    </div>
   </div>
  </div></section>
 
- <section id="build"><div className="wrap">
-  <button className={"accord reveal"+(openSec==="build"?" on":"")} onClick={()=>toggleSec("build")} aria-expanded={openSec==="build"}>
-   <span><small>05 · How it's built</small><b>Code calculates. <em>AI only explains.</em></b></span><span className="achev" aria-hidden="true">›</span></button>
-  {openSec==="build"&&<div className="buildlist accordbody">
-   {[["Ephemeris","Swiss Ephemeris, sidereal, Lahiri ayanamsha — precise planetary positions for every chart."],
-     ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas and drishti."],
-     ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
-     ["Frontend","Next.js + React, SVG kundli, 3D graha orbit, smooth scroll — this page."],
-     ["Safety","Spending caps set by you, consent and deletion controls, private by design."],
-     ["Reasoning","Every answer shows its chain — graha, nakshatra, house, rule and verse."]].map(([t,p],i)=>
-   <div className="buildrow" key={t}><h3><span>{String(i+1).padStart(2,"0")}</span>{t}</h3><p>{p}</p></div>)}
-  </div>}
+ <section className="closing"><div className="wrap">
+  <h2 className="reveal">Ask at 1 am. <em>See why</em> it answered.</h2>
+  <p className="lede reveal" style={{marginBottom:28}}>Your chart takes a minute to make, and every answer shows the rule and verse behind it.</p>
+  <a className="btn reveal" href="#demo">Make my kundli</a>
  </div></section>
 
- <section id="roadmap"><div className="wrap">
-  <button className={"accord reveal"+(openSec==="roadmap"?" on":"")} onClick={()=>toggleSec("roadmap")} aria-expanded={openSec==="roadmap"}>
-   <span><small>06 · Roadmap</small><b>Demo → proof → <em>MVP.</em></b></span><span className="achev" aria-hidden="true">›</span></button>
-  {openSec==="roadmap"&&<div className="road accordbody">
-   {[["01","Demo","Explainable kundli, cited rules and prediction diary."],
-     ["02","Proof","Precise ephemeris, verified charts and reviewed rules."],
-     ["03","MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
-     ["04","Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([n,t,p])=><div key={t}><h3><span>{n}</span>{t}</h3><p>{p}</p></div>)}
-  </div>}
-  <div className="closing">
-   <h2 className="reveal">Ask at 1 am. <em>See why</em> it answered.</h2>
-   <a className="btn reveal" href="#demo" style={{marginTop:10}}>Try the demo</a>
-  </div>
- </div></section>
 
  <footer><div className="wrap">
   <p className="logo" style={{marginBottom:14}}>Nakshatra<b>.</b></p>

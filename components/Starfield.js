@@ -17,9 +17,9 @@ const PLANETS=[
 ];
 function labelSprite(text){
  const c=document.createElement("canvas");c.width=512;c.height=80;
- const ctx=c.getContext("2d");ctx.font="500 34px 'Instrument Sans',system-ui,sans-serif";
+ const ctx=c.getContext("2d");ctx.font="600 34px 'Instrument Sans',system-ui,sans-serif";
  ctx.textAlign="center";ctx.textBaseline="middle";
- ctx.shadowColor="rgba(7,8,13,.95)";ctx.shadowBlur=10;ctx.fillStyle="#c9cedb";
+ ctx.shadowColor="rgba(250,245,234,.95)";ctx.shadowBlur=8;ctx.fillStyle="#4c4438";
  ctx.fillText(text,256,42);
  const sp=new Sprite(new SpriteMaterial({map:new CanvasTexture(c),transparent:true,opacity:.9,depthWrite:false}));
  sp.scale.set(2.1,.33,1);return sp;
@@ -29,18 +29,18 @@ export default function Starfield(){
  useEffect(()=>{
   const el=ref.current; if(!el) return;
   const renderer=new WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.9));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
   el.appendChild(renderer.domElement);
   const scene=new Scene();
   const cam=new PerspectiveCamera(50,1,.1,120); cam.position.set(0,0,13.5);
-  scene.add(new AmbientLight(new Color("#eef0f5"),.32));
+  scene.add(new AmbientLight(new Color("#fff4dd"),.55));
   // Surya light from top-left corner — carves terminators like real sunlight.
   const sun=new PointLight(new Color("#fff1d6"),260,0,1.55); sun.position.set(-8,6.5,7); scene.add(sun);
   const fill=new DirectionalLight(new Color("#7a8296"),.35); fill.position.set(6,-4,8); scene.add(fill);
 
   // Stars, three magnitude layers.
   const starGroup=new Group(); scene.add(starGroup);
-  const white=new Color("#eef0f5"),dim=new Color("#a3a9b8"),brass=new Color("#d9a441"),cool=new Color("#c7cede");
+  const white=new Color("#b4551f"),dim=new Color("#146660"),brass=new Color("#d9a441"),cool=new Color("#c05b2e");
   for(const layer of [{n:innerWidth<640?650:1100,size:.035,op:.55},{n:240,size:.06,op:.85},{n:64,size:.1,op:1}]){
    const pos=new Float32Array(layer.n*3),col=new Float32Array(layer.n*3);
    for(let i=0;i<layer.n;i++){const r=13+Math.random()*20,t=Math.random()*Math.PI*2,p=Math.acos(2*Math.random()-1);
@@ -50,12 +50,12 @@ export default function Starfield(){
    const g=new BufferGeometry();
    g.setAttribute("position",new BufferAttribute(pos,3));
    g.setAttribute("color",new BufferAttribute(col,3));
-   starGroup.add(new Points(g,new PointsMaterial({size:layer.size,vertexColors:true,transparent:true,opacity:layer.op,depthWrite:false})));
+   starGroup.add(new Points(g,new PointsMaterial({size:layer.size*1.5,vertexColors:true,transparent:true,opacity:layer.op*.55,depthWrite:false})));
   }
   // Ecliptic ring behind the planets: hairline + 12 sign / 27 nakshatra ticks.
   const ringGroup=new Group(); ringGroup.rotation.set(1.08,0,-.32); ringGroup.position.z=-2.2; scene.add(ringGroup);
   const ring=new Mesh(new TorusGeometry(5.6,.01,6,260),new MeshBasicMaterial({color:0xd9a441,transparent:true,opacity:.45}));
-  const ring2=new Mesh(new TorusGeometry(4.7,.006,6,260),new MeshBasicMaterial({color:0xeef0f5,transparent:true,opacity:.15}));
+  const ring2=new Mesh(new TorusGeometry(4.7,.006,6,260),new MeshBasicMaterial({color:0x146660,transparent:true,opacity:.28}));
   ringGroup.add(ring,ring2);
   const tickPos=[];
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2;tickPos.push(Math.cos(a)*5.32,Math.sin(a)*5.32,0,Math.cos(a)*5.88,Math.sin(a)*5.88,0);}

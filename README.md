@@ -21,8 +21,8 @@ Graha → Nakshatra → Bhava → Rule → Verse → Answer, instead of a black-
 
 - Next.js 15 + React 19
 - Three.js (hero sky with hairline zodiac ring; graha orbit with procedural planet textures, scroll-tied camera)
-- Ink-and-brass design system: Fraunces display, Instrument Sans body, IBM Plex Mono for degrees/numbers; one warm-paper demo chapter
-- Line-drawn kundli intro (JS-mounted, skippable, reduced-motion safe) + IntersectionObserver reveals
+- Light-first design: warm ivory with marigold / peacock teal / terracotta / kumkum sections, dark graha chapter only; Fraunces display, Instrument Sans body
+- Surya deity intro (under 2.2s, once per session, skippable, reduced-motion safe) + IntersectionObserver reveals
 - Lenis smooth scroll
 - Deployed on Vercel
 
