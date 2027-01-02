@@ -75,7 +75,7 @@ export default function Page(){
  [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
  [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(6),
  [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState(""),
- [intro,setIntro]=useState(0),[openSec,setOpenSec]=useState(""),[now,setNow]=useState(null); const progressRef=useRef(null);
+ [intro,setIntro]=useState(0),[openSec,setOpenSec]=useState(""),[now,setNow]=useState(null),[jIdx,setJIdx]=useState(0); const progressRef=useRef(null),journeyRef=useRef(null),railFillRef=useRef(null);
  const exactCity=CITIES.find(c=>c[0].toLowerCase()===placeQuery.trim().toLowerCase());
  const manualValid=manualLat!==""&&manualLon!==""&&isFinite(+manualLat)&&isFinite(+manualLon)&&Math.abs(+manualLat)<=90&&Math.abs(+manualLon)<=180;
  const city=exactCity||(manualValid?[placeQuery.trim()||"Custom place",+manualLat,+manualLon,5.5]:CITIES.find(c=>c[0]===cityName)||CITIES[0]);
@@ -106,9 +106,7 @@ export default function Page(){
   document.documentElement.classList.add("io-ready");
   const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}}),{threshold:.08,rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
-  const jio=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)setGraha(en.target.dataset.graha)}),{rootMargin:"-46% 0px -46% 0px"});
-  document.querySelectorAll(".jstep").forEach(el=>jio.observe(el));
-  return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();jio.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
+  return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
  // Intro: deity silhouette + planets settle, dissolves into the hero in
  // under 2.2s, once per session, tap or any key skips. Reduced motion: never.
  useEffect(()=>{setNow(new Date());const tick=setInterval(()=>setNow(new Date()),30000);
@@ -124,7 +122,12 @@ export default function Page(){
  useEffect(()=>{let raf=null;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
    const max=document.documentElement.scrollHeight-innerHeight;
    if(progressRef.current)progressRef.current.style.transform=`scaleX(${max>0?Math.min(scrollY/max,1):0})`;
-   document.documentElement.style.setProperty("--sy",String(Math.min(scrollY,900)))})};
+   document.documentElement.style.setProperty("--sy",String(Math.min(scrollY,900)));
+   const j=journeyRef.current;
+   if(j){const r=j.getBoundingClientRect(),dist=Math.max(r.height-innerHeight+62,1);
+    const pr=Math.max(0,Math.min(1,(62-r.top)/dist));
+    if(railFillRef.current)railFillRef.current.style.height=(pr*100)+"%";
+    setJIdx(Math.round(pr*(GRAHA.length-1)));}}) };
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   return()=>{removeEventListener("scroll",onScroll);if(raf)cancelAnimationFrame(raf)}},[]);
  useEffect(()=>{setShownCount(6)},[area,result,useF,book,query]);
@@ -167,8 +170,8 @@ export default function Page(){
  return <>
  <div className="progressbar" aria-hidden="true"><i ref={progressRef}/></div>
  {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),560)}}>
-  <div className="irays"/><div className="ihalo"/><div className="iorbitring"/>
-  <span className="iplanet ip-guru"/><span className="iplanet ip-shani"><i/></span><span className="iplanet ip-chandra"/><span className="iplanet ip-mangala"/><span className="iplanet ip-shukra"/><span className="iplanet ip-budha"/>
+  <div className="ihalo"/>
+  <div className="isun" aria-hidden="true"><svg viewBox="0 0 200 200"><filter id="sungrain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 .82 0 0 0 0 .45 0 0 0 .55 0"/></filter><circle cx="100" cy="100" r="100" filter="url(#sungrain)"/></svg></div>
   <svg className="ideity" viewBox="0 0 200 210" role="img" aria-label="Surya, the Sun">
    <circle className="draw" pathLength="1" cx="100" cy="72" r="58"/>
    <circle className="draw d2" pathLength="1" cx="100" cy="72" r="47"/>
@@ -313,21 +316,25 @@ export default function Page(){
   <p className="kicker reveal">The nine grahas</p>
   <h2 className="reveal">Scroll, and they arrive <em>one by one.</em></h2>
   <p className="lede reveal">Keep scrolling — each graha arrives one by one, and the orbit follows. Seven you can see, two you cannot: Rahu and Ketu, where the Moon's path crosses the Sun's.</p>
-  <div className="journey">
+  <div className="journey" ref={journeyRef}>
    <div className="jsticky">
-    <div className="orbitwrap"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Scroll — each graha arrives in turn</span><span>{graha} · tap to select</span></div></div>
-    <div className="chips">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[0]}</button>)}</div>
+    <div className="orbitwrap"><GrahaOrbit selected={GRAHA[jIdx][0]} onSelect={n=>{const i=GRAHA.findIndex(g=>g[0]===n);const j=journeyRef.current;if(j&&i>=0){const dist=j.offsetHeight-innerHeight+62;window.scrollTo({top:j.getBoundingClientRect().top+scrollY-62+(i/(GRAHA.length-1))*dist,behavior:"smooth"})}}}/></div>
+    {(()=>{const g=GRAHA[jIdx],pos=chart?.planets.find(x=>x.name===g[0]);return (
+    <div className="joverlay" key={g[0]} style={{"--g":GRAHA_COLOUR[g[0]]}}>
+     <span className="jnum">{String(jIdx+1).padStart(2,"0")} / 09 · {g[1]}</span>
+     <p>Signifies {g[3].toLowerCase()}. Own sign: {g[4]}. Exalted in: {g[5]}.</p>
+     {pos&&<div className="jpos"><small>In your chart</small><b>{SIGNS[pos.sign]}</b>
+      <span>{pos.degInSign.toFixed(1)}° · house {pos.house} · {NAK[pos.nak]} · pada {pos.pada}</span></div>}
+    </div>)})()}
+    <div className="jrail" aria-hidden="false">
+     <span className="jrail-track"><i ref={railFillRef}/></span>
+     {GRAHA.map((g,i)=><button key={g[0]} type="button" aria-label={"Go to "+g[0]}
+       className={"jdot"+(jIdx===i?" on":"")} style={{top:(i/(GRAHA.length-1)*100)+"%","--g":GRAHA_COLOUR[g[0]]}}
+       onClick={()=>{const j=journeyRef.current;if(j){const dist=j.offsetHeight-innerHeight+62;window.scrollTo({top:j.getBoundingClientRect().top+scrollY-62+(i/(GRAHA.length-1))*dist,behavior:"smooth"})}}}/>)}
+    </div>
+    <p className="jhint">Scroll — each graha arrives in turn</p>
    </div>
-   <div className="jsteps">
-    {GRAHA.map((g,i)=>{const pos=chart?.planets.find(x=>x.name===g[0]);return (
-     <article key={g[0]} data-graha={g[0]} style={{"--g":GRAHA_COLOUR[g[0]]}} className={"jstep"+(graha===g[0]?" on":"")}>
-      <span className="jnum">{String(i+1).padStart(2,"0")} / 09 · {g[1]}</span>
-      <h3>{g[0]}</h3>
-      <p>Signifies {g[3].toLowerCase()}. Own sign: {g[4]}. Exalted in: {g[5]}.</p>
-      {pos&&<div className="jpos"><small>In your chart</small><b>{SIGNS[pos.sign]}</b>
-       <span>{pos.degInSign.toFixed(1)}° · house {pos.house} · {NAK[pos.nak]} · pada {pos.pada}</span></div>}
-     </article>)})}
-   </div>
+   <div className="sr-only">{GRAHA.map(g=><article key={g[0]}><h3>{g[0]}</h3><p>Signifies {g[3].toLowerCase()}. Own sign: {g[4]}. Exalted in: {g[5]}.</p></article>)}</div>
   </div>
  </div></section>
 

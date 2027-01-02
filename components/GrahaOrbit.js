@@ -26,12 +26,12 @@ const posOf=i=>new Vector3(i*GAP,Math.sin(i*1.15)*.85,-Math.abs(Math.sin(i*.9))*
 
 function label(text){
  const c=document.createElement("canvas");c.width=512;c.height=96;
- const x=c.getContext("2d");x.font="500 44px 'Instrument Sans',system-ui,sans-serif";
+ const x=c.getContext("2d");x.font="600 58px 'Instrument Sans',system-ui,sans-serif";
  x.textAlign="center";x.textBaseline="middle";
  x.shadowColor="rgba(5,6,10,.95)";x.shadowBlur=14;x.fillStyle="#eef0f5";
  x.fillText(text,256,50);
  const s=new Sprite(new SpriteMaterial({map:new CanvasTexture(c),transparent:true,opacity:0,depthWrite:false}));
- s.scale.set(2.6,.49,1);return s;
+ s.scale.set(3.4,.64,1);return s;
 }
 
 export default function GrahaOrbit({selected=null,onSelect}){
@@ -151,21 +151,16 @@ export default function GrahaOrbit({selected=null,onSelect}){
 
   /* Scroll progress -> continuous graha index. The journey section is tall;
      progress 0 at its first step centre, 1 at its last. Eased every frame. */
-  const section=host.closest("section");
+  /* Scroll progress -> continuous graha index, from the SAME locked-stage
+     geometry the page uses for its overlay text, so planet and text can
+     never disagree: progress 0 = Surya locked, 1 = Ketu locked. */
+  const journey=host.closest(".journey");
   const targetIndex=()=>{
-   if(!section)return 0;
-   const steps=section.querySelectorAll(".jstep");
-   if(!steps.length)return 0;
-   const mid=innerHeight*.52;
-   let idx=0;
-   steps.forEach((s,i)=>{
-    const r=s.getBoundingClientRect(),c=r.top+r.height/2;
-    if(i===0){idx=0;return;}
-    const pr=steps[i-1].getBoundingClientRect(),pc=pr.top+pr.height/2;
-    if(mid>=pc&&mid<=c)idx=(i-1)+(mid-pc)/Math.max(c-pc,1);
-    else if(mid>c)idx=i;
-   });
-   return Math.max(0,Math.min(ORDER.length-1,idx));
+   if(!journey)return 0;
+   const r=journey.getBoundingClientRect();
+   const dist=Math.max(r.height-innerHeight+62,1);
+   const pr=Math.max(0,Math.min(1,(62-r.top)/dist));
+   return pr*(ORDER.length-1);
   };
 
   let cur=targetIndex(),elapsed=0;
@@ -192,7 +187,7 @@ export default function GrahaOrbit({selected=null,onSelect}){
     b.group.position.y=b.baseY+Math.sin(elapsed*.5+b.phase)*.09;
     const s=.82+near*.34;
     b.group.scale.setScalar(b.group.scale.x+(s-b.group.scale.x)*(snap?1:.08));
-    b.lab.material.opacity+=(((d<.55)?.95:near*.45)-b.lab.material.opacity)*(snap?1:.08);
+    b.lab.material.opacity+=(((d<.55)?.98:0)-b.lab.material.opacity)*(snap?1:.08);
     const isSel=selRef.current===b.cfg.name;
     b.glow.position.copy(b.group.position);
     b.glow.quaternion.copy(camera.quaternion);
@@ -209,7 +204,7 @@ export default function GrahaOrbit({selected=null,onSelect}){
               focus.z+dist);
    if(snap)camera.position.copy(camPos);
    else camera.position.lerp(camPos,1-Math.pow(.0009,dt));
-   look.set(focus.x,focus.y+.15,focus.z);
+   look.set(focus.x,focus.y-.85,focus.z); // planet sits upper-centre, overlay text below
    camera.lookAt(look);
    renderer.render(scene,camera);
   };
@@ -222,14 +217,15 @@ export default function GrahaOrbit({selected=null,onSelect}){
   const stop=()=>{if(raf!==null)cancelAnimationFrame(raf);raf=null;};
   staticRef.current=()=>frame(0,true);
   resize();
-  if(reduced)frame(0,true);else start();
+  const onScrollReduced=()=>frame(0,true);
+  if(reduced){frame(0,true);addEventListener("scroll",onScrollReduced,{passive:true});}else start();
   const io=new IntersectionObserver(([e])=>{visible=e.isIntersecting;visible?start():stop();},{threshold:.02});
   io.observe(host);
   const onVis=()=>document.hidden?stop():start();
   document.addEventListener("visibilitychange",onVis);
   return ()=>{stop();io.disconnect();ro?.disconnect();
    document.removeEventListener("visibilitychange",onVis);
-   removeEventListener("resize",resize);
+   removeEventListener("resize",resize);removeEventListener("scroll",onScrollReduced);
    host.removeEventListener("pointermove",onMove);host.removeEventListener("pointerleave",onLeave);
    host.removeEventListener("pointerdown",onDown);host.removeEventListener("pointerup",onUp);
    staticRef.current=null;
