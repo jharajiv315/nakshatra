@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import dynamic from "next/dynamic";
 // Three.js is decorative: load it after first paint, never in First Load JS.
 const Starfield=dynamic(()=>import("../components/Starfield"),{ssr:false,loading:()=><div className="starfield starfallback" aria-hidden="true"/>});
@@ -73,7 +73,8 @@ export default function Page(){
  [step,setStep]=useState(0),[menu,setMenu]=useState(false),[graha,setGraha]=useState("Chandra"),
  [area,setArea]=useState("All"),[result,setResult]=useState("All"),[useF,setUseF]=useState("All"),[book,setBook]=useState("All"),
  [query,setQuery]=useState(""),[shownCount,setShownCount]=useState(12),
- [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState("");
+ [questions,setQuestions]=useState(3),[cap,setCap]=useState(500),[diary,setDiary]=useState([]),[saved,setSaved]=useState(""),
+ [intro,setIntro]=useState(0); const progressRef=useRef(null);
  const exactCity=CITIES.find(c=>c[0].toLowerCase()===placeQuery.trim().toLowerCase());
  const manualValid=manualLat!==""&&manualLon!==""&&isFinite(+manualLat)&&isFinite(+manualLon)&&Math.abs(+manualLat)<=90&&Math.abs(+manualLon)<=180;
  const city=exactCity||(manualValid?[placeQuery.trim()||"Custom place",+manualLat,+manualLon,5.5]:CITIES.find(c=>c[0]===cityName)||CITIES[0]);
@@ -105,6 +106,18 @@ export default function Page(){
   const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target)}}),{threshold:.08,rootMargin:"0px 0px -8% 0px"});
   document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
   return()=>{destroyed=true;document.removeEventListener("click",onAnchorClick);io.disconnect();if(raf)cancelAnimationFrame(raf);lenis?.destroy()}},[]);
+ // Intro: mounted only by JS (content is SSR-visible without it), draws the
+ // kundli in hairlines for ~1.4s, lifts away, click skips. Reduced motion: never shown.
+ useEffect(()=>{if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  setIntro(1);const t1=setTimeout(()=>setIntro(2),1450),t2=setTimeout(()=>setIntro(0),2150);
+  return()=>{clearTimeout(t1);clearTimeout(t2)}},[]);
+ // Scroll progress hairline + hero sky parallax (subtle, rAF-throttled).
+ useEffect(()=>{let raf=null;const onScroll=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=null;
+   const max=document.documentElement.scrollHeight-innerHeight;
+   if(progressRef.current)progressRef.current.style.transform=`scaleX(${max>0?Math.min(scrollY/max,1):0})`;
+   document.documentElement.style.setProperty("--sy",String(Math.min(scrollY,900)))})};
+  onScroll();addEventListener("scroll",onScroll,{passive:true});
+  return()=>{removeEventListener("scroll",onScroll);if(raf)cancelAnimationFrame(raf)}},[]);
  useEffect(()=>{setShownCount(12)},[area,result,useF,book,query]);
 
  const lordOf=house=>{const sign=(chart.lagna+house-1)%12;return{name:LORDS[sign],sign,planet:chart.planets.find(p=>p.name===LORDS[sign])}};
@@ -142,33 +155,50 @@ export default function Page(){
  const nav=[["#demo","Kundli demo"],["#rules","110 rules"],["#grahas","Grahas"],["#trust","Trust"],["#build","How it's built"],["#roadmap","Roadmap"]];
 
  return <>
+ <div className="progressbar" aria-hidden="true"><i ref={progressRef}/></div>
+ {intro>0&&<div className={"intro"+(intro===2?" lift":"")} aria-hidden="true" onClick={()=>{setIntro(2);setTimeout(()=>setIntro(0),650)}}>
+  <svg viewBox="0 0 200 200">
+   <rect className="draw" pathLength="1" x="14" y="14" width="172" height="172"/>
+   <path className="draw d2" pathLength="1" d="M14 14 L186 186 M186 14 L14 186"/>
+   <path className="draw d3" pathLength="1" d="M100 14 L186 100 L100 186 L14 100 Z"/>
+   <circle className="draw brass d4" pathLength="1" cx="100" cy="100" r="34"/>
+   <circle cx="100" cy="100" r="2.4" fill="#d9a441"/>
+  </svg>
+  <p>Nakshatra</p><small>tap to skip</small>
+ </div>}
  <nav className="topnav"><div className="wrap navin"><a className="logo" href="#top">Nakshatra<b>.</b></a>
   <div className="links">{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</div>
   <div style={{display:"flex",gap:10,alignItems:"center"}}>
-   <a className="btn navcta" href="#demo" style={{padding:"10px 20px"}}>Try the demo</a>
-   <button className="burger" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?"✕":"☰"}</button>
+   <a className="btn navcta" href="#demo">Try the demo</a>
+   <button className="burger" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?"Close":"Menu"}</button>
   </div></div>
   {menu&&<div className="mobilemenu">{nav.map(([h,t])=><a key={h} href={h} onClick={()=>setMenu(false)}>{t}</a>)}</div>}
  </nav>
 
- <header className="hero" id="top"><Starfield/><div className="heroglow" aria-hidden="true"/><div className="wrap">
-  <p className="eyebrow rise">Nakshatra · Vedic astrology, explained</p>
-  <h1 className="rise" style={{animationDelay:".1s"}}>The sky at your<br/>first breath,<br/><em>with its working shown.</em></h1>
-  <p className="lede rise" style={{animationDelay:".26s"}}>Your kundli is a map of that exact minute. Nakshatra computes it, then traces every answer — graha, nakshatra, house, rule, verse — so you can check the reasoning, not just believe it.</p>
-  <div className="cta rise" style={{animationDelay:".4s"}}>
-   <a className="btn" href="#demo">Make my kundli</a><a className="btn ghost" href="#grahas">Meet the nine grahas ↓</a></div>
-  <div className="herostats rise" style={{animationDelay:".54s"}}>
-   <div><b>9</b><span>grahas, computed live</span></div>
-   <div><b>27</b><span>nakshatras, pada by pada</span></div>
-   <div><b>110</b><span>classical rules, cited</span></div>
-   <div><b>₹0</b><span>surprise bills. Price first.</span></div>
+ <header className="hero" id="top"><div className="wrap">
+  <div className="herogrid">
+   <div>
+    <p className="herokicker rise">Nakshatra — <b>Vedic astrology, explained</b></p>
+    <h1 className="rise" style={{animationDelay:".08s"}}>The sky at your first breath, <em>with its working shown.</em></h1>
+    <p className="lede rise" style={{animationDelay:".18s"}}>Your kundli is a map of that exact minute — the sky, folded flat. Nakshatra computes it, then traces every answer: graha, nakshatra, house, rule, verse. You can check the reasoning, not just believe it.</p>
+    <div className="cta rise" style={{animationDelay:".28s"}}>
+     <a className="btn" href="#demo">Make my kundli</a><a className="btn ghost" href="#grahas">Meet the nine grahas</a></div>
+   </div>
+   <figure className="skyframe rise" style={{animationDelay:".16s"}}>
+    <Starfield/>
+    <figcaption className="skycaption"><span><b>The ecliptic</b> · zodiac ring</span><span>27 nakshatras · 12 signs</span></figcaption>
+   </figure>
   </div>
- </div>
- <div className="marquee" aria-hidden="true"><div>{["Surya","Chandra","Mangala","Budha","Guru","Shukra","Shani","Rahu","Ketu","Surya","Chandra","Mangala","Budha","Guru","Shukra","Shani","Rahu","Ketu"].map((g,i)=><span key={i}>{g} ✦ </span>)}</div></div>
-</header>
+  <div className="herostats rise" style={{animationDelay:".4s"}}>
+   <div><b>9</b><span>grahas, computed live from your birth details</span></div>
+   <div><b>27</b><span>nakshatras, pada by pada</span></div>
+   <div><b>110</b><span>classical rules, each cited to its verse</span></div>
+   <div><b>₹0</b><span>surprise bills — price first, cap set by you</span></div>
+  </div>
+ </div></header>
 
  <section id="demo" className="lightdemo"><div className="wrap">
-  <p className="eyebrow reveal">Explainable kundli · working demo</p>
+  <p className="chapter reveal"><b>01</b> Explainable kundli — working demo</p>
   <h2 className="reveal">Your chart. <em>Every step shown.</em></h2>
   <p className="lede reveal" style={{marginBottom:36}}>Positions are computed from your inputs. Change any input — chart, rules and answer update instantly.</p>
   {chart&&<div className="summary reveal" aria-label="Chart summary">
@@ -179,42 +209,42 @@ export default function Page(){
   </div>}
   <div className="demo">
    <div className="panel reveal">
-    <div className="panelhead"><h3>Birth details</h3><span className="livebadge"><i/>Live compute</span></div>
+    <div className="panelhead"><h3>Birth details</h3><span className="livebadge"><i/>Computed live</span></div>
     <label htmlFor="nm">Name</label><input id="nm" value={name} onChange={e=>setName(e.target.value)} placeholder="Your name"/>
     <div className="formrow"><div><label htmlFor="dt">Date of birth</label><input id="dt" type="date" value={date} onChange={e=>setDate(e.target.value)}/></div>
     <div><label htmlFor="tm">Time of birth</label><input id="tm" type="time" value={time} disabled={unknown} onChange={e=>setTime(e.target.value)}/></div></div>
-    <label style={{display:"flex",gap:10,alignItems:"center",textTransform:"none",letterSpacing:0,fontSize:14}}>
+    <label style={{display:"flex",gap:10,alignItems:"center",fontSize:14}}>
      <input type="checkbox" checked={unknown} onChange={e=>setUnknown(e.target.checked)} style={{width:"auto"}}/> I don't know my birth time</label>
     <label htmlFor="pl">Place of birth</label>
     <div style={{position:"relative"}}>
      <input id="pl" value={placeQuery} autoComplete="off" placeholder="Type city name — e.g. Mira Road"
       onChange={e=>{setPlaceQuery(e.target.value);setPlaceOpen(true);const m=CITIES.find(c=>c[0].toLowerCase()===e.target.value.trim().toLowerCase());if(m)setCityName(m[0])}}
       onFocus={()=>setPlaceOpen(true)} onBlur={()=>setTimeout(()=>setPlaceOpen(false),150)}/>
-     {placeOpen&&suggestions.length>0&&<div role="listbox" aria-label="City suggestions" style={{position:"absolute",left:0,right:0,top:"calc(100% + 6px)",zIndex:30,background:"#fffdf7",border:"1px solid var(--line)",borderRadius:12,overflow:"hidden",boxShadow:"0 18px 38px rgba(0,0,0,.45)"}}>
+     {placeOpen&&suggestions.length>0&&<div role="listbox" aria-label="City suggestions" style={{position:"absolute",left:0,right:0,top:"calc(100% + 6px)",zIndex:30,background:"#fdfbf7",border:"1px solid var(--line)",borderRadius:12,overflow:"hidden",boxShadow:"0 14px 30px rgba(31,27,22,.18)"}}>
       {suggestions.map(c=><button key={c[0]} type="button" role="option" aria-selected={c[0]===placeName} onMouseDown={e=>{e.preventDefault();pickPlace(c)}}
-       style={{display:"flex",justifyContent:"space-between",width:"100%",textAlign:"left",background:c[0]===placeName?"rgba(233,161,59,.18)":"transparent",border:0,borderBottom:"1px solid var(--line)",color:"#241a12",padding:"11px 14px",font:"inherit",fontSize:14,cursor:"pointer"}}>
+       style={{display:"flex",justifyContent:"space-between",width:"100%",textAlign:"left",background:c[0]===placeName?"rgba(217,164,65,.2)":"transparent",border:0,borderBottom:"1px solid var(--line)",color:"#1f1b16",padding:"11px 14px",font:"inherit",fontSize:14,cursor:"pointer"}}>
        <span>{c[0]}</span><small style={{color:"var(--mut)"}}>{c[1].toFixed(2)}°, {c[2].toFixed(2)}°</small></button>)}
      </div>}
     </div>
     {!exactCity&&placeQuery.trim()&&<><p className="note" style={{marginTop:8}}>No exact city match — pick a suggestion above, or enter coordinates manually (IST assumed):</p>
      <div className="formrow"><div><label htmlFor="mlat">Latitude</label><input id="mlat" inputMode="decimal" placeholder="19.28" value={manualLat} onChange={e=>setManualLat(e.target.value)}/></div>
      <div><label htmlFor="mlon">Longitude</label><input id="mlon" inputMode="decimal" placeholder="72.86" value={manualLon} onChange={e=>setManualLon(e.target.value)}/></div></div>
-     {manualValid&&<p className="note" style={{marginTop:8,color:"#b96f12"}}>Using manual coordinates for {placeQuery.trim()}.</p>}</>}
+     {manualValid&&<p className="note" style={{marginTop:8,color:"#96690f"}}>Using manual coordinates for {placeQuery.trim()}.</p>}</>}
     <label>Question</label>
     <div className="seg" role="tablist" aria-label="Question">{["Marriage","Career"].map(q=><button key={q} role="tab" aria-selected={question===q} className={question===q?"on":""} onClick={()=>setQuestion(q)}>{q}</button>)}</div>
-    {unknown&&<p className="note" style={{color:"#b96f12"}}>Time unknown: lagna and houses are unreliable, so treat house-based rules as provisional. We never guess silently.</p>}
+    {unknown&&<p className="note" style={{color:"#96690f"}}>Time unknown: lagna and houses are unreliable, so treat house-based rules as provisional. We never guess silently.</p>}
     {chart&&<><svg className="kundli" viewBox="0 0 400 400" style={{marginTop:20}} role="img" aria-label={`North Indian kundli, lagna ${SIGNS[chart.lagna]}`}>
-     <rect x="8" y="8" width="384" height="384" fill="none" stroke="#b96f12" strokeWidth="1.4"/>
-     <path d="M8 8 L392 392 M392 8 L8 392 M200 8 L392 200 L200 392 L8 200 Z" fill="none" stroke="rgba(36,26,18,.28)"/>
+     <rect x="8" y="8" width="384" height="384" fill="none" stroke="#96690f" strokeWidth="1.4"/>
+     <path d="M8 8 L392 392 M392 8 L8 392 M200 8 L392 200 L200 392 L8 200 Z" fill="none" stroke="rgba(31,27,22,.3)"/>
      {cells.map(([x,y],i)=>{const sign=(chart.lagna+i)%12;const marks=chart.planets.filter(p=>p.sign===sign).map(p=>SHORT_NAME[p.name]||p.name);
       const focus=i===(question==="Marriage"?6:9);
-      return <g key={i}>{(focus||i===0)&&<circle cx={x} cy={y+4} r="27" fill={focus?"rgba(233,161,59,.2)":"rgba(53,196,181,.14)"} stroke={focus?"rgba(185,111,18,.7)":"rgba(14,124,134,.5)"} strokeDasharray="3 4"/>}
-      <text x={x} y={y-2} textAnchor="middle" fill={i===0||focus?"#b96f12":"#8a7a68"} fontSize="13" fontFamily="var(--font-serif),serif">{sign+1}</text>
-      {marks.length>0&&<text x={x} y={y+16} textAnchor="middle" fill="#241a12" fontSize="11.5" fontWeight="600">{marks.slice(0,2).join(" · ")}</text>}
-      {marks.length>2&&<text x={x} y={y+30} textAnchor="middle" fill="#241a12" fontSize="11.5" fontWeight="600">{marks.slice(2,4).join(" · ")}</text>}
-      {marks.length>4&&<text x={x} y={y+44} textAnchor="middle" fill="#241a12" fontSize="11.5" fontWeight="600">{marks.slice(4).join(" · ")}</text>}</g>})}
-     <text x="200" y="196" textAnchor="middle" fill="#b96f12" fontSize="15" fontFamily="var(--font-serif),serif">{name||"—"}</text>
-     <text x="200" y="218" textAnchor="middle" fill="#8a7a68" fontSize="11.5">{SIGNS[chart.lagna]}</text>
+      return <g key={i}>{(focus||i===0)&&<circle cx={x} cy={y+4} r="27" fill={focus?"rgba(217,164,65,.22)":"rgba(217,164,65,.1)"} stroke={focus?"rgba(150,105,15,.75)":"rgba(150,105,15,.4)"} strokeDasharray="3 4"/>}
+      <text x={x} y={y-2} textAnchor="middle" fill={i===0||focus?"#96690f":"#7c7263"} fontSize="13" fontFamily="var(--font-serif),serif">{sign+1}</text>
+      {marks.length>0&&<text x={x} y={y+16} textAnchor="middle" fill="#1f1b16" fontSize="11.5" fontWeight="600">{marks.slice(0,2).join(" · ")}</text>}
+      {marks.length>2&&<text x={x} y={y+30} textAnchor="middle" fill="#1f1b16" fontSize="11.5" fontWeight="600">{marks.slice(2,4).join(" · ")}</text>}
+      {marks.length>4&&<text x={x} y={y+44} textAnchor="middle" fill="#1f1b16" fontSize="11.5" fontWeight="600">{marks.slice(4).join(" · ")}</text>}</g>})}
+     <text x="200" y="196" textAnchor="middle" fill="#96690f" fontSize="15" fontFamily="var(--font-serif),serif">{name||"—"}</text>
+     <text x="200" y="218" textAnchor="middle" fill="#7c7263" fontSize="11.5">{SIGNS[chart.lagna]}</text>
     </svg>
     <div className="ptable"><div className="prow phead" aria-hidden="true"><span>Planet</span><span>Sign</span><span>Degree</span><span>House</span><span>Nakshatra</span></div>{chart.planets.map(p=><button key={p.name} className={"prow"+(graha===p.name?" on":"")} onClick={()=>setGraha(p.name)}>
       <span>{p.name}</span><span>{SHORT[p.sign]}</span><span>{p.degInSign.toFixed(1)}°</span><span>H{p.house}</span><span>{NAK[p.nak]} · pada {p.pada}</span></button>)}</div>
@@ -224,11 +254,11 @@ export default function Page(){
     {steps.map(([t,p],i)=><button key={t} className={"step"+(step===i?" on":"")} onClick={()=>setStep(i)} aria-expanded={step===i} style={{width:"100%",textAlign:"left",font:"inherit",color:"inherit"}}>
      <span className="n">{i+1}</span><span className="stepmain"><h4>{t}<span className="chev" aria-hidden="true">›</span></h4>{step===i&&<p className="stepbody">{p}</p>}</span></button>)}
     <div className="card answer" style={{marginTop:18}}><span className="tag">Answer · {question.toLowerCase()} · {lord?`${question==="Marriage"?"7th":"10th"} lord ${lord.name} in house ${lord.planet.house}`:""}</span>
-     {fired.map(r=><p key={r.id} style={{color:"#241a12",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"#b96f12",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use}</span></p>)}
-     {unknown&&<p className="note" style={{color:"#b96f12",marginBottom:10}}>Provisional answer: birth time unknown (noon used), so lagna and houses may shift — treat this house-based result as provisional, not final.</p>}
+     {fired.map(r=><p key={r.id} style={{color:"#1f1b16",fontSize:15.5,marginBottom:10}}>“According to {r.book} {r.verse}: {r.then}.” <span style={{color:"#96690f",fontSize:12.5}}>{r.id} · {r.result} · use: {r.use}</span></p>)}
+     {unknown&&<p className="note" style={{color:"#96690f",marginBottom:10}}>Provisional answer: birth time unknown (noon used), so lagna and houses may shift — treat this house-based result as provisional, not final.</p>}
      <p className="note">Weighed with the full chart and current dasha.</p>
      <button className="btn" style={{marginTop:16}} onClick={saveDiary}>Save to prediction diary</button>
-     {saved&&<p className="note" style={{marginTop:10,color:"#b96f12"}}>{saved}</p>}
+     {saved&&<p className="note" style={{marginTop:10,color:"#96690f"}}>{saved}</p>}
     </div>
     {diary.length>0&&<div className="card" style={{marginTop:16}}><span className="tag">Prediction diary · this device</span>
      {diary.map(d=><div key={d.id} className="diaryrow"><span><b>{d.name}</b> · {d.question} · {d.when}<br/><small>{d.summary}</small></span>
@@ -239,7 +269,7 @@ export default function Page(){
  </div></section>
 
  <section id="rules"><div className="wrap">
-  <p className="eyebrow reveal">Rule engine</p>
+  <p className="chapter reveal"><b>02</b> Rule engine</p>
   <h2 className="reveal">All 110 rules. <em>Search them.</em></h2>
   <p className="lede reveal">52 marriage + 58 career rules, from six classical books — every answer cited to its verse.</p>
   <div className="filters reveal">
@@ -258,10 +288,10 @@ export default function Page(){
  </div></section>
 
  <section id="grahas" className="grahasec"><div className="wrap">
-  <p className="eyebrow reveal">The nine grahas · in 3D</p>
+  <p className="chapter reveal"><b>03</b> The nine grahas, in 3D</p>
   <h2 className="reveal">Nine movers.<br/><em>One sky, turning.</em></h2>
   <p className="lede reveal">Seven you can see, two you cannot — Rahu and Ketu, where the Moon's path crosses the Sun's. Tap a graha, in the orbit or below, and see where it sits in your chart.</p>
-  <div className="orbitwrap reveal"><GrahaOrbit selected={graha} onSelect={setGraha}/></div>
+  <div className="orbitwrap reveal"><GrahaOrbit selected={graha} onSelect={setGraha}/><div className="orbitcaption"><span>Tap a graha to select it</span><span>Rahu · Ketu — lunar nodes, not planets</span></div></div>
   <div className="chips reveal">{GRAHA.map(g=><button key={g[0]} className={"chip"+(graha===g[0]?" on":"")} onClick={()=>setGraha(g[0])}>{g[0]} · {g[1]}</button>)}</div>
   {gDetail&&<div className="card grahacard reveal"><div><span className="tag">{gDetail[1]}</span><h3>{gDetail[0]}</h3>
    <p>Signifies {gDetail[3].toLowerCase()}. Own sign: {gDetail[4]}. Exalted in: {gDetail[5]}.</p></div>
@@ -269,54 +299,55 @@ export default function Page(){
   </div>}
  </div></section>
 
- <section className="light" id="trust"><div className="wrap">
-  <p className="eyebrow reveal" >Trust, as a feature</p>
+ <section id="trust"><div className="wrap">
+  <p className="chapter reveal"><b>04</b> Trust, as a feature</p>
   <h2 className="reveal">Price first. <em>Cap set by you.</em></h2>
-  <div className="demo" style={{gridTemplateColumns:"1fr 1fr"}}>
+  <div className="trustgrid">
    <div className="reveal"><table><tbody>
     {[["Bill grows per minute","Full price first + your cap"],["AI contradicts itself","Checked against saved diary"],["Refund pages disagree","One plain refund rule"],["“Most accurate” claims","Guidance, never guaranteed"],["No source for a claim","Graha → rule → verse, always"]].map(([a,b])=><tr key={a}><td>{a}</td><td><b>{b}</b></td></tr>)}
    </tbody></table></div>
-   <div className="card reveal"><h3>Try the price cap</h3>
-    <label >Questions: {questions} × ₹{pricePerQ}</label>
+   <div className="card pricecard reveal"><h3>Try the price cap</h3>
+    <label>Questions: <span className="pricetotal">{questions} × ₹{pricePerQ}</span></label>
     <input type="range" min="1" max="20" value={questions} onChange={e=>setQuestions(+e.target.value)} aria-label="Number of questions"/>
-    <label >Your monthly cap: ₹{cap}</label>
+    <label>Your monthly cap: <span className="pricetotal">₹{cap}</span></label>
     <input type="range" min="99" max="2000" step="1" value={cap} onChange={e=>setCap(+e.target.value)} aria-label="Monthly spending cap"/>
-    <p style={{marginTop:16,fontSize:17}}>You pay <b>₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
+    <p style={{marginTop:16,fontSize:16}}>You pay <b className="pricetotal">₹{total}</b>{questions*pricePerQ>cap?` — capped. The other ₹${questions*pricePerQ-cap} is never charged.`:" — no surprises after."}</p>
     <p style={{marginTop:8}}>Price first, cap set by you — never a surprise bill.</p>
    </div>
   </div>
  </div></section>
 
  <section id="build"><div className="wrap">
-  <p className="eyebrow reveal">How it's built</p><h2 className="reveal">Code calculates. <em>AI only explains.</em></h2>
-  <div className="grid g3">
+  <p className="chapter reveal"><b>05</b> How it's built</p><h2 className="reveal">Code calculates. <em>AI only explains.</em></h2>
+  <div className="buildlist">
    {[["Ephemeris","Swiss Ephemeris, sidereal, Lahiri ayanamsha — precise planetary positions for every chart."],
      ["Our engine","Nakshatra/pada, D9/D10, Vimshottari dasha, Ashtakoota matching, yogas and drishti."],
      ["Backend","FastAPI + PostgreSQL/pgvector. Chart JSON in, approved rules retrieved, LLM explains, verifier rejects invented planets/dates."],
      ["Frontend","Next.js + React, SVG kundli, 3D graha orbit, smooth scroll — this page."],
      ["Safety","Spending caps set by you, consent and deletion controls, private by design."],
-     ["Reasoning","Every answer shows its chain — graha, nakshatra, house, rule and verse."]].map(([t,p])=>
-   <div className="card reveal" key={t}><h3>{t}</h3><p>{p}</p></div>)}
+     ["Reasoning","Every answer shows its chain — graha, nakshatra, house, rule and verse."]].map(([t,p],i)=>
+   <div className="buildrow reveal" key={t}><h3><span>{String(i+1).padStart(2,"0")}</span>{t}</h3><p>{p}</p></div>)}
   </div>
  </div></section>
 
- <section id="roadmap" style={{paddingTop:20}}><div className="wrap">
-  <p className="eyebrow reveal">Roadmap</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
+ <section id="roadmap"><div className="wrap">
+  <p className="chapter reveal"><b>06</b> Roadmap</p><h2 className="reveal">Demo → proof → <em>MVP.</em></h2>
   <div className="road reveal">
-   {[["01 · Demo","Explainable kundli, cited rules and prediction diary."],
-     ["02 · Proof","Precise ephemeris, verified charts and reviewed rules."],
-     ["03 · MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
-     ["04 · Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([t,p])=><div key={t}><h3>{t}</h3><p>{p}</p></div>)}
+   {[["01","Demo","Explainable kundli, cited rules and prediction diary."],
+     ["02","Proof","Precise ephemeris, verified charts and reviewed rules."],
+     ["03","MVP","Accounts, family charts, D1/D9, dasha, matching, cited AI chat, PDF, price-first payments."],
+     ["04","Trust","Human astrologers, prediction diary, Hindi first, sharing-led growth, diaspora."]].map(([n,t,p])=><div key={t}><h3><span>{n}</span>{t}</h3><p>{p}</p></div>)}
   </div>
-  <div style={{textAlign:"center",marginTop:70}}>
+  <div className="closing">
    <h2 className="reveal">Ask at 1 am. <em>See why</em> it answered.</h2>
-   <a className="btn reveal" href="#demo" style={{marginTop:14}}>Try the demo →</a>
+   <a className="btn reveal" href="#demo" style={{marginTop:10}}>Try the demo</a>
   </div>
  </div></section>
 
  <footer><div className="wrap">
   <p className="logo" style={{marginBottom:14}}>Nakshatra<b>.</b></p>
   <nav aria-label="Footer" style={{display:"flex",gap:22,flexWrap:"wrap"}}>{nav.map(([h,t])=><a key={h} href={h}>{t}</a>)}</nav>
+  <p className="footmeta">nakshatraastrology.vercel.app · graha → nakshatra → house → rule → verse</p>
  </div></footer>
  </>;
 }

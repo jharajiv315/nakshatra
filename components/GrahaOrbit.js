@@ -16,7 +16,11 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  OctahedronGeometry,
   PerspectiveCamera,
+  RingGeometry,
+  ShaderMaterial,
+  DoubleSide,
   PointLight,
   Points,
   PointsMaterial,
@@ -39,67 +43,142 @@ import {
  *             "Rahu" / "Ketu" for the lunar nodes). Null/undefined = none.
  *   onSelect  Called with the Sanskrit name when a body is clicked/tapped.
  *
- * The canvas is transparent so the page's deep-aubergine background shows
- * through. Animation pauses off-screen / in a hidden tab, and
- * prefers-reduced-motion renders a single static frame.
+ * The canvas is transparent so the page's ink background shows through.
+ * Planets use procedural canvas textures (craters, bands, swirls, granulation)
+ * lit from the Sun so each body has a real terminator; Rahu/Ketu are node
+ * markers on the Moon's tilted path, not fake planets. Camera azimuth is
+ * tied to scroll progress through the section. Animation pauses off-screen /
+ * in a hidden tab, and prefers-reduced-motion renders a single static frame.
  */
 
-const SAFFRON = "#e8a33d";
-const PEACOCK = "#35b5a6"; // muted take on #2dd4bf
-const IVORY = "#f4ecd8";
-const AUBERGINE = "#1d1026";
+const BRASS = "#d9a441";
+const TEXT = "#eef0f5";
+const MUTED = "#7a8296";
+const INK = "#07080d";
 
 // The six orbiting grahas. Radii/speeds are symbolic, not astronomical —
 // spaced for legibility, inner bodies moving faster than outer ones.
 const ORBITERS = [
-  { name: "Budha",   radius: 2.0,  size: 0.16, speed: 0.52, phase: 0.7,  tilt: 0.05,  color: "#7fae9d" },
-  { name: "Shukra",  radius: 2.65, size: 0.26, speed: 0.40, phase: 2.6,  tilt: -0.04, color: "#ecd9a8" },
-  { name: "Chandra", radius: 3.3,  size: 0.22, speed: 0.46, phase: 4.4,  tilt: 0.08,  color: "#f2e8d5" },
-  { name: "Mangala",  radius: 3.95, size: 0.20, speed: 0.33, phase: 1.5,  tilt: -0.06, color: "#c65b3a" },
-  { name: "Guru",    radius: 4.7,  size: 0.43, speed: 0.21, phase: 5.5,  tilt: 0.03,  color: "#d9a05b", bands: ["#e8c493", "#c98d4e", "#f0d9b0", "#b57a3e", "#e3ba82"] },
-  { name: "Shani",   radius: 5.55, size: 0.36, speed: 0.15, phase: 3.4,  tilt: -0.03, color: "#b3a284", ring: true },
+  { name: "Budha",   radius: 2.0,  size: 0.16, speed: 0.52, phase: 0.7,  tilt: 0.05 },
+  { name: "Shukra",  radius: 2.65, size: 0.26, speed: 0.40, phase: 2.6,  tilt: -0.04, atmosphere: "#e8d9b0" },
+  { name: "Chandra", radius: 3.3,  size: 0.22, speed: 0.46, phase: 4.4,  tilt: 0.08 },
+  { name: "Mangala",  radius: 3.95, size: 0.20, speed: 0.33, phase: 1.5,  tilt: -0.06, atmosphere: "#d98a5f" },
+  { name: "Guru",    radius: 4.7,  size: 0.43, speed: 0.21, phase: 5.5,  tilt: 0.03 },
+  { name: "Shani",   radius: 5.55, size: 0.36, speed: 0.15, phase: 3.4,  tilt: -0.03, ring: true },
 ];
 
 // Rahu & Ketu: shadow grahas — translucent nodes, always opposite each
 // other on a ring tilted against the ecliptic (the Moon's orbital plane).
 const NODES = [
-  { name: "Rahu", phase: 0.9, color: "#9a7bc8" },
-  { name: "Ketu", phase: 0.9 + Math.PI, color: "#5f8f8a" },
+  { name: "Rahu", phase: 0.9 },
+  { name: "Ketu", phase: 0.9 + Math.PI },
 ];
 const NODE_RADIUS = 6.25;
 
-function radialGlowTexture(inner, outer) {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, inner);
-  g.addColorStop(0.35, outer);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 256);
-  return new CanvasTexture(c);
+/* Procedural planet surfaces. Seeded RNG so every visit renders the same sky. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-
-function bandTexture(colors) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
-  const ctx = c.getContext("2d");
-  const bandH = c.height / colors.length;
-  colors.forEach((col, i) => {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.moveTo(0, i * bandH);
-    for (let x = 0; x <= c.width; x += 16) {
-      ctx.lineTo(x, i * bandH + Math.sin(x * 0.05 + i * 1.7) * 3);
-    }
-    ctx.lineTo(c.width, (i + 1) * bandH + 4);
-    ctx.lineTo(0, (i + 1) * bandH + 4);
-    ctx.closePath();
-    ctx.fill();
+function makeCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")]; }
+function speckle(ctx, rand, w, h, n, colors, rMin, rMax, alpha) {
+  for (let i = 0; i < n; i++) {
+    ctx.globalAlpha = alpha * (0.4 + rand() * 0.6);
+    ctx.fillStyle = colors[Math.floor(rand() * colors.length)];
+    const r = rMin + rand() * (rMax - rMin);
+    ctx.beginPath(); ctx.ellipse(rand() * w, rand() * h, r, r * (0.5 + rand() * 0.6), rand() * 3, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+function craters(ctx, rand, w, h, n, dark, light) {
+  for (let i = 0; i < n; i++) {
+    const x = rand() * w, y = h * 0.08 + rand() * h * 0.84, r = 2 + rand() * rand() * 15;
+    ctx.globalAlpha = 0.5; ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.55; ctx.strokeStyle = light; ctx.lineWidth = Math.max(1, r * 0.16);
+    ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 0.9, Math.PI * 1.9); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function bands(ctx, rand, w, h, colors, wobble) {
+  let y = 0;
+  for (let i = 0; y < h; i++) {
+    const bh = h * (0.05 + rand() * 0.09);
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath(); ctx.moveTo(0, y);
+    for (let x = 0; x <= w; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.02 + i * 2.1) * wobble);
+    ctx.lineTo(w, y + bh + wobble); ctx.lineTo(0, y + bh + wobble); ctx.closePath(); ctx.fill();
+    y += bh;
+  }
+}
+function planetTexture(name) {
+  const [c, ctx] = makeCanvas(512, 256);
+  const rand = rng({ Surya: 11, Budha: 23, Shukra: 37, Chandra: 41, Mangala: 53, Guru: 67, Shani: 71 }[name] || 7);
+  const W = 512, H = 256;
+  if (name === "Surya") {           // granulation + darker limb spots
+    ctx.fillStyle = "#e8a83e"; ctx.fillRect(0, 0, W, H);
+    speckle(ctx, rand, W, H, 2600, ["#f6c453", "#d98f2b", "#ffdf8a", "#c97a1e"], 2, 7, 0.5);
+    speckle(ctx, rand, W, H, 26, ["#a85f14", "#8f4f0e"], 3, 9, 0.65);
+  } else if (name === "Budha") {    // cratered grey
+    ctx.fillStyle = "#8d857c"; ctx.fillRect(0, 0, W, H);
+    speckle(ctx, rand, W, H, 500, ["#7a7268", "#9c948a", "#6e665c"], 4, 26, 0.4);
+    craters(ctx, rand, W, H, 240, "#5f584f", "#b5aca0");
+  } else if (name === "Shukra") {   // creamy sulphur swirls, no surface detail
+    ctx.fillStyle = "#e3cf9e"; ctx.fillRect(0, 0, W, H);
+    bands(ctx, rand, W, H, ["#ecd9a8", "#ddc48d", "#f2e3b8", "#d6ba7e"], 9);
+    speckle(ctx, rand, W, H, 160, ["#f6ecc9", "#cdb27c"], 14, 52, 0.28);
+  } else if (name === "Chandra") {  // maria + craters
+    ctx.fillStyle = "#b8b4ac"; ctx.fillRect(0, 0, W, H);
+    speckle(ctx, rand, W, H, 46, ["#7e7a72", "#8a867e", "#6f6b63"], 16, 58, 0.55);
+    speckle(ctx, rand, W, H, 700, ["#c9c5bc", "#a5a19a"], 2, 9, 0.4);
+    craters(ctx, rand, W, H, 200, "#8f8b83", "#d8d4ca");
+  } else if (name === "Mangala") {  // rust, dark basalt patches, polar cap
+    ctx.fillStyle = "#b45a32"; ctx.fillRect(0, 0, W, H);
+    speckle(ctx, rand, W, H, 90, ["#8a3f22", "#6e3a28", "#c9743f", "#d98a52"], 12, 54, 0.5);
+    speckle(ctx, rand, W, H, 900, ["#9c4c2a", "#cd7a45"], 2, 8, 0.4);
+    craters(ctx, rand, W, H, 70, "#7c3c20", "#e09a66");
+    ctx.fillStyle = "#f2e9dc"; ctx.globalAlpha = 0.92;
+    ctx.beginPath(); ctx.ellipse(W / 2, -6, W * 0.62, 30, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  } else if (name === "Guru") {     // belts, zones, Great Red Spot
+    bands(ctx, rand, W, H, ["#e6d3ae", "#c49a68", "#f0e2c2", "#b4834f", "#e0c69a", "#a97a4c"], 4);
+    speckle(ctx, rand, W, H, 420, ["#f4e8cb", "#b98d5c"], 5, 20, 0.3);
+    ctx.fillStyle = "#c2532f";
+    ctx.beginPath(); ctx.ellipse(W * 0.66, H * 0.64, 34, 17, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#e8d9b8"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(W * 0.66, H * 0.64, 40, 21, 0, 0, 7); ctx.stroke();
+  } else {                          // Shani — pale, muted bands
+    bands(ctx, rand, W, H, ["#d8c69c", "#c6b184", "#e4d4ae", "#bda678"], 3);
+    speckle(ctx, rand, W, H, 260, ["#efe2c0", "#b39d70"], 5, 18, 0.28);
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = "srgb";
+  return tex;
+}
+/* Saturn's rings: concentric alpha bands (bright B ring, Cassini gap, faint A/C). */
+function ringTexture() {
+  const [c, ctx] = makeCanvas(512, 16);
+  const rand = rng(97);
+  for (let x = 0; x < 512; x++) {
+    const t = x / 512;
+    let a = t < 0.12 ? t / 0.12 * 0.35 : t < 0.55 ? 0.95 : t < 0.63 ? 0.18 : t < 0.9 ? 0.62 : (1 - t) / 0.1 * 0.4;
+    a *= 0.82 + rand() * 0.18;
+    ctx.fillStyle = `rgba(216,198,160,${a.toFixed(3)})`;
+    ctx.fillRect(x, 0, 1, 16);
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = "srgb";
+  return tex;
+}
+/* Subtle fresnel atmosphere rim — a shell, not a bloom. */
+function atmosphereShell(size, color) {
+  const mat = new ShaderMaterial({
+    uniforms: { c: { value: new Color(color) } },
+    vertexShader: "varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform vec3 c; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(c, f * 0.5); }",
+    transparent: true, depthWrite: false,
   });
-  return new CanvasTexture(c);
+  return new Mesh(new SphereGeometry(size * 1.06, 36, 36), mat);
 }
 
 function labelTexture(text, fill) {
@@ -107,10 +186,10 @@ function labelTexture(text, fill) {
   c.width = 320;
   c.height = 80;
   const ctx = c.getContext("2d");
-  ctx.font = "600 38px Georgia, 'Times New Roman', serif";
+  ctx.font = "500 36px 'Instrument Sans', system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(20,8,32,0.9)";
+  ctx.shadowColor = "rgba(7,8,13,0.95)";
   ctx.shadowBlur = 10;
   ctx.fillStyle = fill;
   ctx.fillText(text, 160, 42);
@@ -152,7 +231,7 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(new Color(AUBERGINE), 0); // transparent: page bg shows through
+    renderer.setClearColor(new Color(INK), 0); // transparent: page bg shows through
     renderer.domElement.style.display = "block";
     host.appendChild(renderer.domElement);
 
@@ -160,35 +239,37 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
     const camera = new PerspectiveCamera(45, 1, 0.1, 120);
     camera.position.set(0, 4.6, 12);
 
-    scene.add(new AmbientLight(new Color(IVORY), 0.55));
-    const sunLight = new PointLight(new Color(SAFFRON), 60, 0, 1.4);
+    // Low ambient so the Sun's point light carves a real terminator on each body.
+    scene.add(new AmbientLight(new Color(TEXT), 0.22));
+    const sunLight = new PointLight(new Color("#fff1d6"), 90, 0, 1.6);
     scene.add(sunLight);
-    const fill = new DirectionalLight(new Color(PEACOCK), 0.35);
+    const fill = new DirectionalLight(new Color(MUTED), 0.3);
     fill.position.set(-6, 4, 8);
     scene.add(fill);
 
-    // ---- Stars -----------------------------------------------------------
-    const starCount = window.innerWidth < 640 ? 500 : 950;
-    const starPos = new Float32Array(starCount * 3);
-    const starCol = new Float32Array(starCount * 3);
-    const palette = [new Color(IVORY), new Color("#e8c987"), new Color(PEACOCK), new Color("#9a8cff")];
-    for (let i = 0; i < starCount; i++) {
-      const r = 15 + Math.random() * 22;
-      const t = Math.random() * Math.PI * 2;
-      const p = Math.acos(2 * Math.random() - 1);
-      starPos[i * 3] = r * Math.sin(p) * Math.cos(t);
-      starPos[i * 3 + 1] = r * Math.sin(p) * Math.sin(t) * 0.7;
-      starPos[i * 3 + 2] = r * Math.cos(p) - 8;
-      const c = palette[Math.random() < 0.62 ? 0 : 1 + Math.floor(Math.random() * 3)];
-      starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
+    // ---- Stars, three magnitude layers ----------------------------------
+    const starGroup = new Group();
+    scene.add(starGroup);
+    const starPalette = [new Color(TEXT), new Color("#c7cede"), new Color(BRASS)];
+    for (const layer of [{ n: 0.62, size: 0.045, op: 0.55 }, { n: 0.28, size: 0.075, op: 0.8 }, { n: 0.1, size: 0.115, op: 1 }]) {
+      const count = Math.round((window.innerWidth < 640 ? 600 : 1100) * layer.n);
+      const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const r = 15 + Math.random() * 22, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+        pos[i * 3] = r * Math.sin(p) * Math.cos(t);
+        pos[i * 3 + 1] = r * Math.sin(p) * Math.sin(t) * 0.7;
+        pos[i * 3 + 2] = r * Math.cos(p) - 8;
+        const c = starPalette[Math.random() < 0.72 ? 0 : Math.random() < 0.8 ? 1 : 2];
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(pos, 3));
+      geo.setAttribute("color", new BufferAttribute(col, 3));
+      starGroup.add(new Points(geo, new PointsMaterial({
+        size: layer.size, vertexColors: true, transparent: true, opacity: layer.op, depthWrite: false,
+      })));
     }
-    const starGeo = new BufferGeometry();
-    starGeo.setAttribute("position", new BufferAttribute(starPos, 3));
-    starGeo.setAttribute("color", new BufferAttribute(starCol, 3));
-    const stars = new Points(starGeo, new PointsMaterial({
-      size: 0.07, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false,
-    }));
-    scene.add(stars);
+    const stars = starGroup;
 
     // ---- Bodies ----------------------------------------------------------
     // Each entry: { name, group, mesh, hit, label, glow, orbit, angle, speed, radius, size, baseOrbitOpacity }
@@ -197,7 +278,7 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
 
     const makeLabel = (name) => {
       const sprite = new Sprite(new SpriteMaterial({
-        map: labelTexture(name, IVORY), transparent: true, opacity: 0.82, depthWrite: false,
+        map: labelTexture(name, TEXT), transparent: true, opacity: 0.82, depthWrite: false,
       }));
       sprite.scale.set(1.25, 0.31, 1);
       scene.add(sprite);
@@ -207,7 +288,7 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
     const makeGlowRing = (size) => {
       const ring = new Mesh(
         new TorusGeometry(size * 1.85, 0.014, 8, 72),
-        new MeshBasicMaterial({ color: new Color(SAFFRON), transparent: true, opacity: 0, depthWrite: false })
+        new MeshBasicMaterial({ color: new Color(BRASS), transparent: true, opacity: 0, depthWrite: false })
       );
       scene.add(ring);
       return ring;
@@ -230,20 +311,16 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
     scene.add(sunGroup);
     const sun = new Mesh(
       new SphereGeometry(0.85, 48, 48),
-      new MeshBasicMaterial({ map: bandTexture(["#f7c65c", "#e8a33d", "#f9d488", "#e0952f", "#f3b84e"]) })
+      new MeshBasicMaterial({ map: planetTexture("Surya") })
     );
     sunGroup.add(sun);
-    const corona = new Sprite(new SpriteMaterial({
-      map: radialGlowTexture("rgba(255,214,140,0.95)", "rgba(232,163,61,0.38)"),
-      transparent: true, blending: AdditiveBlending, depthWrite: false,
-    }));
-    corona.scale.set(4.6, 4.6, 1);
-    sunGroup.add(corona);
-    const sunHalo = new Mesh(
-      new SphereGeometry(1.02, 32, 32),
-      new MeshBasicMaterial({ color: new Color(SAFFRON), transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false })
+    // A whisper of corona only — the surface does the work, not a glow blob.
+    const corona = new Mesh(
+      new SphereGeometry(0.97, 32, 32),
+      new MeshBasicMaterial({ color: new Color(BRASS), transparent: true, opacity: 0.07, blending: AdditiveBlending, depthWrite: false })
     );
-    sunGroup.add(sunHalo);
+    sunGroup.add(corona);
+    const sunHalo = corona;
     addHitProxy(sunGroup, "Surya", 0.85);
     bodies.push({
       name: "Surya", group: sunGroup, mesh: sun, size: 0.85, radius: 0, speed: 0,
@@ -258,35 +335,32 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
       orbitGroup.rotation.z = cfg.tilt * 0.6;
       scene.add(orbitGroup);
 
-      const orbit = orbitLine(cfg.radius, new Color(IVORY), 0.16);
+      const orbit = orbitLine(cfg.radius, new Color(TEXT), 0.14);
       orbitGroup.add(orbit);
 
       const group = new Group();
       orbitGroup.add(group);
-      const color = new Color(cfg.color);
       const mesh = new Mesh(
-        new SphereGeometry(cfg.size, 36, 36),
-        new MeshStandardMaterial({
-          color,
-          map: cfg.bands ? bandTexture(cfg.bands) : null,
-          roughness: 0.72,
-          metalness: 0.05,
-          emissive: color.clone().multiplyScalar(0.16),
-        })
+        new SphereGeometry(cfg.size, 40, 40),
+        new MeshStandardMaterial({ map: planetTexture(cfg.name), roughness: 0.95, metalness: 0 })
       );
+      mesh.rotation.z = cfg.name === "Shani" ? 0.42 : cfg.name === "Mangala" ? 0.44 : 0.12;
       group.add(mesh);
+      if (cfg.atmosphere) group.add(atmosphereShell(cfg.size, cfg.atmosphere));
 
       if (cfg.ring) {
-        // Shani's ring.
-        const ring = new Mesh(
-          new TorusGeometry(cfg.size * 1.75, cfg.size * 0.16, 10, 72),
-          new MeshStandardMaterial({
-            color: new Color("#c9b48a"),
-            roughness: 0.9, transparent: true, opacity: 0.85,
-          })
-        );
-        ring.rotation.x = Math.PI / 2.4;
-        ring.scale.z = 0.35;
+        // Shani's rings: flat annulus, alpha-banded, UVs remapped radially.
+        const inner = cfg.size * 1.35, outer = cfg.size * 2.35;
+        const ringGeo = new RingGeometry(inner, outer, 96, 1);
+        const posAttr = ringGeo.attributes.position, uvAttr = ringGeo.attributes.uv;
+        for (let i = 0; i < posAttr.count; i++) {
+          const r = Math.hypot(posAttr.getX(i), posAttr.getY(i));
+          uvAttr.setXY(i, (r - inner) / (outer - inner), 0.5);
+        }
+        const ring = new Mesh(ringGeo, new MeshStandardMaterial({
+          map: ringTexture(), transparent: true, side: DoubleSide, roughness: 0.9, metalness: 0, depthWrite: false,
+        }));
+        ring.rotation.x = Math.PI / 2 - 0.42;
         group.add(ring);
       }
 
@@ -302,29 +376,26 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
     const nodeGroup = new Group();
     nodeGroup.rotation.set(0.34, 0, 0.22);
     scene.add(nodeGroup);
-    const nodeRing = orbitLine(NODE_RADIUS, new Color(PEACOCK), 0.4, true);
+    const nodeRing = orbitLine(NODE_RADIUS, new Color(MUTED), 0.45, true);
     nodeGroup.add(nodeRing);
 
     for (const cfg of NODES) {
       const group = new Group();
       nodeGroup.add(group);
-      const color = new Color(cfg.color);
+      // A node is a crossing point, not a planet: hairline octahedron marker.
       const mesh = new Mesh(
-        new SphereGeometry(0.24, 32, 32),
-        new MeshStandardMaterial({
-          color, transparent: true, opacity: 0.5, roughness: 0.35,
-          emissive: color.clone().multiplyScalar(0.45), depthWrite: false,
-        })
+        new OctahedronGeometry(0.17, 0),
+        new MeshBasicMaterial({ color: new Color(BRASS), wireframe: true, transparent: true, opacity: 0.9 })
       );
       group.add(mesh);
       const shell = new Mesh(
-        new SphereGeometry(0.34, 18, 12),
-        new MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0.32 })
+        new OctahedronGeometry(0.27, 0),
+        new MeshBasicMaterial({ color: new Color(MUTED), wireframe: true, transparent: true, opacity: 0.35 })
       );
       group.add(shell);
       const core = new Mesh(
-        new SphereGeometry(0.07, 16, 16),
-        new MeshBasicMaterial({ color: new Color(IVORY), transparent: true, opacity: 0.9 })
+        new SphereGeometry(0.045, 16, 16),
+        new MeshBasicMaterial({ color: new Color(TEXT), transparent: true, opacity: 0.95 })
       );
       group.add(core);
       addHitProxy(group, cfg.name, 0.24);
@@ -408,9 +479,7 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
       parallaxY += (parallaxTY - parallaxY) * (snap ? 1 : 0.045);
 
       sun.rotation.y += dt * 0.05;
-      const pulse = 1 + Math.sin(elapsed * 1.6) * 0.045;
-      corona.scale.set(4.6 * pulse, 4.6 * pulse, 1);
-      sunHalo.material.opacity = 0.13 + Math.sin(elapsed * 1.6) * 0.035;
+      sunHalo.material.opacity = 0.06 + Math.sin(elapsed * 1.6) * 0.015;
       stars.rotation.y += dt * 0.006;
 
       let selectedBody = null;
@@ -447,14 +516,14 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
         if (b.orbit) {
           const orbitTarget = isSel ? 0.85 : b.baseOrbitOpacity;
           b.orbit.material.opacity += (orbitTarget - b.orbit.material.opacity) * ease;
-          b.orbit.material.color.set(isSel ? SAFFRON : b.name === "Rahu" || b.name === "Ketu" ? PEACOCK : IVORY);
+          b.orbit.material.color.set(isSel ? BRASS : TEXT);
         }
       }
 
       // Shared Rahu/Ketu nodal ring highlights when either node is selected.
       const nodeSel = sel === "Rahu" || sel === "Ketu";
       nodeRing.material.opacity += ((nodeSel ? 0.9 : 0.4) - nodeRing.material.opacity) * ease;
-      nodeRing.material.color.set(nodeSel ? SAFFRON : PEACOCK);
+      nodeRing.material.color.set(nodeSel ? BRASS : MUTED);
 
       // Camera eases: gentle parallax, a slight dolly-in and lean toward
       // the selected graha (never locking onto it, to avoid motion sickness).
@@ -466,9 +535,16 @@ export default function GrahaOrbit({ selected = null, onSelect }) {
       }
       lookTarget.lerp(desiredLook, snap ? 1 : 0.05);
       const dolly = selectedBody ? 0.92 : 1;
-      camera.position.x += (parallaxX * 1.6 - camera.position.x) * (snap ? 1 : 0.045);
-      camera.position.y += ((4.6 - parallaxY * 1.1) * distScale - camera.position.y) * (snap ? 1 : 0.045);
-      camera.position.z += (12 * distScale * dolly - camera.position.z) * (snap ? 1 : 0.045);
+      // Scroll progress through the section swings the camera azimuth and
+      // lowers it slightly — the orbit is read as you scroll past it.
+      const rect = host.getBoundingClientRect();
+      const progress = Math.min(1, Math.max(0,
+        (window.innerHeight - rect.top) / (window.innerHeight + rect.height)));
+      const azimuth = (progress - 0.5) * 0.85;
+      const dist = 12 * distScale * dolly;
+      camera.position.x += (Math.sin(azimuth) * dist + parallaxX * 1.2 - camera.position.x) * (snap ? 1 : 0.045);
+      camera.position.y += (((5.4 - progress * 1.7) - parallaxY * 1.1) * distScale - camera.position.y) * (snap ? 1 : 0.045);
+      camera.position.z += (Math.cos(azimuth) * dist - camera.position.z) * (snap ? 1 : 0.045);
       camera.lookAt(lookTarget);
 
       renderer.render(scene, camera);

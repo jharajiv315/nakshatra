@@ -20,8 +20,9 @@ Graha → Nakshatra → Bhava → Rule → Verse → Answer, instead of a black-
 ## Stack
 
 - Next.js 15 + React 19
-- Three.js (starfield + zodiac rings, pointer parallax)
-- CSS motion + IntersectionObserver reveals (no animation library in First Load JS)
+- Three.js (hero sky with hairline zodiac ring; graha orbit with procedural planet textures, scroll-tied camera)
+- Ink-and-brass design system: Fraunces display, Instrument Sans body, IBM Plex Mono for degrees/numbers; one warm-paper demo chapter
+- Line-drawn kundli intro (JS-mounted, skippable, reduced-motion safe) + IntersectionObserver reveals
 - Lenis smooth scroll
 - Deployed on Vercel
 
